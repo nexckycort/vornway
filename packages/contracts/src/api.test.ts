@@ -19,6 +19,7 @@ describe('Api contract', () => {
       'GET /api/admin/stats → 200 400 401 403 500 503',
       'GET /api/admin/feedback → 200 400 401 403 500 503',
       'PATCH /api/admin/feedback/{feedbackId} → 200 400 401 403 404 500 503',
+      'GET /api/app-config → 200 400 500',
       'GET /api/converter → 200 400 401 500 503',
       'GET /api/debts → 200 400 401 500 503',
       'POST /api/debts → 201 400 401 404 500 503',

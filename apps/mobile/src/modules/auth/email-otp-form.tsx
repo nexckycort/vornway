@@ -93,7 +93,9 @@ export function EmailOtpForm({
 
   return (
     <View style={styles.container}>
-      <Text style={styles.label}>{t('login.otp.devAccess')}</Text>
+      <Text style={styles.label}>
+        {t(__DEV__ ? 'login.otp.devAccess' : 'login.otp.emailAccess')}
+      </Text>
       <Input
         autoCapitalize="none"
         autoCorrect={false}

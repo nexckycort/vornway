@@ -12,6 +12,7 @@
   },
   "otp": {
     "devAccess": "Local development access",
+    "emailAccess": "Sign in with your email",
     "emailPlaceholder": "Email",
     "codePlaceholder": "OTP code",
     "sendCode": "Send OTP code",

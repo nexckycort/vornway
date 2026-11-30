@@ -16,9 +16,13 @@ type AuthDependencies = {
     email: string;
     otp: string;
   }) => Promise<void>;
+  readonly reviewLogin?: { readonly email: string; readonly otp: string };
 };
 
 export const makeAuth = (deps: AuthDependencies) => {
+  const isReviewLogin = (email: string) =>
+    deps.reviewLogin?.email === email.trim().toLowerCase();
+
   const authConfig = {
     baseURL: deps.baseURL,
     secret: deps.secret,
@@ -59,7 +63,15 @@ export const makeAuth = (deps: AuthDependencies) => {
     plugins: [
       expo(),
       emailOTP({
-        sendVerificationOTP: (data) => deps.sendVerificationOtp(data),
+        // Store reviewers can't read the review account's inbox, so it signs in with a fixed code.
+        generateOTP: ({ email, type }) =>
+          type === 'sign-in' && isReviewLogin(email)
+            ? deps.reviewLogin?.otp
+            : undefined,
+        sendVerificationOTP: (data) =>
+          isReviewLogin(data.email)
+            ? Promise.resolve()
+            : deps.sendVerificationOtp(data),
       }),
       anonymous({
         onLinkAccount: async ({ anonymousUser, newUser }) => {

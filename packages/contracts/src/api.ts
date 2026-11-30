@@ -1,6 +1,7 @@
 import { HttpApi } from 'effect/http-api';
 import { ErrorBoundary, RequestValidation } from './errors.ts';
 import { AdminApi } from './modules/admin/contract.ts';
+import { AppConfigApi } from './modules/app-config/contract.ts';
 import { ConverterApi } from './modules/converter/contract.ts';
 import { DebtsApi } from './modules/debts/contract.ts';
 import { FeedbackApi } from './modules/feedback/contract.ts';
@@ -18,6 +19,7 @@ import { UsersApi } from './modules/users/contract.ts';
 
 export const Api = HttpApi.make('VornwayApi')
   .add(AdminApi)
+  .add(AppConfigApi)
   .add(ConverterApi)
   .add(DebtsApi)
   .add(FeedbackApi)

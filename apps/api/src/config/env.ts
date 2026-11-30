@@ -22,4 +22,13 @@ export const env = {
   cloudflareBucketName: Config.String('CLOUDFLARE_BUCKET_NAME'),
   mcpTokenSecret: Config.option(Config.Redacted('MCP_TOKEN_SECRET')),
   mcpOauthClients: Config.option(Config.String('MCP_OAUTH_CLIENTS')),
+  emailLoginEnabled: Config.Boolean('EMAIL_LOGIN_ENABLED').pipe(
+    Config.withDefault(false),
+  ),
+  reviewLogin: Config.option(
+    Config.all({
+      email: Config.String('REVIEW_LOGIN_EMAIL'),
+      otp: Config.Redacted('REVIEW_LOGIN_OTP'),
+    }),
+  ),
 };

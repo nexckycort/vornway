@@ -91,7 +91,9 @@
     "searching": "Buscando un QR válido",
     "starting": "Iniciando cámara...",
     "ready": "Escáner listo",
-    "readyCopy": "Si el espacio te compartió un QR, la app abrirá la invitación automáticamente cuando lo detecte."
+    "readyCopy": "Si el espacio te compartió un QR, la app abrirá la invitación automáticamente cuando lo detecte.",
+    "cameraPermission": "Necesitamos acceso a la cámara para leer invitaciones.",
+    "allowCamera": "Permitir cámara"
   },
   "feedback": {
     "title": "Feedback",
@@ -128,7 +130,13 @@
     "planned": "Planeado",
     "done": "Hecho",
     "rejected": "Rechazado",
-    "removeReportAria": "Eliminar reporte"
+    "removeReportAria": "Eliminar reporte",
+    "open": "Abierto",
+    "submitBug": "Enviar error",
+    "submitFeature": "Enviar funcionalidad",
+    "submitting": "Enviando...",
+    "submitFailed": "No se pudo enviar",
+    "deleteFailed": "No se pudo eliminar el reporte"
   },
   "statsPage": {
     "backAria": "Volver al perfil",
@@ -155,7 +163,11 @@
     "manageFeedbackCopy": "Cambia el estado o la prioridad del reporte.",
     "status": "Estado",
     "priority": "Prioridad",
-    "priorityPlaceholder": "Ej: alta, media, baja"
+    "priorityPlaceholder": "Ej: alta, media, baja",
+    "bug": "Bug",
+    "feature": "Funcionalidad",
+    "restore": "Restaurar",
+    "updateFeedbackFailed": "No se pudo actualizar el feedback"
   },
   "deleteAccountTitle": "ELIMINAR CUENTA",
   "deleteAccountCopy": "Borra tu cuenta y los espacios que creaste. Esta acción no se puede deshacer.",
@@ -163,5 +175,14 @@
   "deleteAccountConfirmTitle": "¿Eliminar tu cuenta?",
   "deleteAccountConfirmCopy": "Se borrarán tu cuenta, tus sesiones y los espacios que creaste con sus gastos. En los espacios de otras personas quedará tu nombre como participante. No se puede deshacer.",
   "deleteAccountFailed": "No se pudo eliminar la cuenta",
-  "deleteAccountFailedCopy": "Revisa tu conexión e intenta nuevamente."
+  "deleteAccountFailedCopy": "Revisa tu conexión e intenta nuevamente.",
+  "tryAgain": "Intenta nuevamente.",
+  "updateFailed": "No se pudo actualizar",
+  "notificationsOnTitle": "Notificaciones activadas",
+  "notificationsOnCopy": "Recibirás avisos de Vornway.",
+  "notificationsBlockedCopy": "Actívalas desde la configuración del dispositivo.",
+  "usernameInvalid": "Nombre de usuario inválido",
+  "revokeSessionTitle": "Cerrar sesión remota",
+  "revokeSessionCopy": "Este dispositivo perderá el acceso a tu cuenta.",
+  "closingSession": "Cerrando..."
 }

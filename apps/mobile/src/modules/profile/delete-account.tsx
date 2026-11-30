@@ -1,14 +1,15 @@
-import { Ionicons } from '@react-native-vector-icons/ionicons';
+import { Delete02Icon } from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react-native';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { Alert } from 'react-native';
+import { Alert, View } from 'react-native';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { Spinner } from '@/components/ui/spinner';
 import { Text } from '@/components/ui/text';
 import { api } from '@/lib/api';
 import { authClient } from '@/lib/auth-client';
 import { useI18n } from '@/lib/i18n';
+import { colors } from '@/theme';
 import { styles } from './profile.styles';
 
 export function DeleteAccountCard() {
@@ -45,9 +46,9 @@ export function DeleteAccountCard() {
     );
 
   return (
-    <Card style={styles.card}>
-      <Text style={styles.sessionLabel}>{t('profile.deleteAccountTitle')}</Text>
-      <Text style={styles.sessionCopy}>{t('profile.deleteAccountCopy')}</Text>
+    <View style={styles.section}>
+      <Text style={styles.sectionLabel}>{t('profile.deleteAccountTitle')}</Text>
+      <Text style={styles.sectionCopy}>{t('profile.deleteAccountCopy')}</Text>
       <Button
         disabled={isPending}
         onPress={confirmDeletion}
@@ -55,16 +56,20 @@ export function DeleteAccountCard() {
         style={styles.deleteAccountButton}
       >
         {isPending ? (
-          <Spinner color="#EF4444" />
+          <Spinner color={colors.destructive} />
         ) : (
           <>
-            <Ionicons name="trash-outline" size={18} color="#EF4444" />
+            <HugeiconsIcon
+              icon={Delete02Icon}
+              size={16}
+              color={colors.destructive}
+            />
             <Text style={styles.deleteAccountText}>
               {t('profile.deleteAccount')}
             </Text>
           </>
         )}
       </Button>
-    </Card>
+    </View>
   );
 }

@@ -9,5 +9,19 @@
     "travelDescription": "Desde el itinerario hasta los gastos, todo tu viaje en un solo lugar para que te enfoques en disfrutar.",
     "expensesTitle": "Gastos en diferentes monedas",
     "expensesDescription": "Agrega gastos, divide como quieras y olvídate de las cuentas complicadas, incluso viajando entre países."
+  },
+  "otp": {
+    "devAccess": "Acceso local de desarrollo",
+    "emailPlaceholder": "Correo",
+    "codePlaceholder": "Código OTP",
+    "sendCode": "Enviar código OTP",
+    "sending": "Enviando...",
+    "signIn": "Entrar con OTP",
+    "verifying": "Verificando...",
+    "resend": "Reenviar código",
+    "emailRequired": "Escribe tu correo.",
+    "codeRequired": "Escribe el código OTP.",
+    "sendFailed": "No se pudo enviar el código. Intenta de nuevo.",
+    "invalidCode": "Código incorrecto o expirado."
   }
 }

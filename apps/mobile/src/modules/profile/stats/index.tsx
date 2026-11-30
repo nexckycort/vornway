@@ -1,16 +1,28 @@
+import {
+  Alert02Icon,
+  FolderKanbanIcon,
+  UserGroupIcon,
+} from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { Spinner } from '@/components/ui/spinner';
 import { Text } from '@/components/ui/text';
 import { api } from '@/lib/api';
 import { authClient } from '@/lib/auth-client';
+import { useI18n } from '@/lib/i18n';
+import { colors, radii } from '@/theme';
+import { feedbackCardStyles } from '../feedback/feedback.styles';
+import { sectionStyle } from '../profile.styles';
+import { AdminHeader, NoAccessCard, StatTile } from './stats-ui';
+import { statsStyles } from './stats.styles';
 
 export default function StatsScreen() {
-  const router = useRouter();
+  const { push, replace } = useRouter();
+  const { t } = useI18n();
   const { data: session, isPending: sessionPending } = authClient.useSession();
   const email = (
     session as { user?: { email?: string | null } } | null
@@ -22,133 +34,121 @@ export default function StatsScreen() {
     ...api.admin.stats.queryOptions(),
     enabled: allowed,
   });
+  const backToProfile = () => replace('/profile' as never);
+
+  if (sessionPending || !allowed) {
+    return (
+      <SafeAreaView style={statsStyles.safeArea}>
+        <View style={[statsStyles.content, statsStyles.centered]}>
+          {sessionPending ? (
+            <Spinner color={colors.primary} />
+          ) : (
+            <NoAccessCard onBack={backToProfile} />
+          )}
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.header}>
-          <Button
-            variant="ghost"
-            size="icon"
-            onPress={() => router.replace('/profile' as never)}
-          >
-            <Text style={styles.back}>‹</Text>
-          </Button>
-          <Text style={styles.title}>Estadísticas</Text>
-          <View style={{ width: 24 }} />
-        </View>
-        {sessionPending ? (
-          <Card style={styles.card}>
-            <Spinner color="#DE034D" />
-            <Text style={styles.copy}>Cargando sesión...</Text>
-          </Card>
-        ) : !allowed ? (
-          <Card style={styles.card}>
-            <Text style={styles.title}>Sin acceso</Text>
-            <Text style={styles.copy}>
-              No tienes permisos para ver estas estadísticas.
-            </Text>
-            <Button
-              style={styles.button}
-              onPress={() => router.replace('/profile' as never)}
-            >
-              <Text style={styles.buttonText}>Volver al perfil</Text>
-            </Button>
-          </Card>
-        ) : (
-          <>
-            <Card style={styles.card}>
-              <Text style={styles.copy}>Resumen general de Vornway.</Text>
-              {statsQuery.isLoading ? (
-                <Spinner color="#DE034D" />
-              ) : statsQuery.isError ? (
-                <View style={styles.errorState}>
-                  <Text style={styles.copy}>
-                    No pudimos cargar las estadísticas.
-                  </Text>
-                  <Button onPress={() => void statsQuery.refetch()}>
-                    <Text style={styles.buttonText}>Reintentar</Text>
-                  </Button>
-                </View>
-              ) : (
-                <View style={styles.grid}>
-                  <Stat
-                    label="Usuarios"
-                    value={formatNumber(statsQuery.data?.totalUsers ?? 0)}
-                  />
-                  <Stat
-                    label="Espacios"
-                    value={formatNumber(statsQuery.data?.totalGroups ?? 0)}
-                  />
-                </View>
-              )}
-            </Card>
-            <Card style={styles.card}>
-              <Text style={styles.title}>Feedback</Text>
-              <Text style={styles.copy}>
-                Administra los reportes y solicitudes de los usuarios.
+    <SafeAreaView style={statsStyles.safeArea}>
+      <ScrollView contentContainerStyle={statsStyles.content}>
+        <AdminHeader
+          title={t('profile.statsPage.title')}
+          backLabel={t('profile.statsPage.backAria')}
+          onBack={backToProfile}
+        />
+        <View style={styles.section}>
+          <Text style={styles.copy}>{t('profile.statsPage.summaryCopy')}</Text>
+          {statsQuery.isLoading ? (
+            <Spinner color={colors.primary} />
+          ) : statsQuery.isError ? (
+            <View style={feedbackCardStyles.error}>
+              <Text style={feedbackCardStyles.errorText}>
+                {t('profile.statsPage.loadMetricsFailed')}
               </Text>
               <Button
-                style={styles.button}
-                onPress={() => router.push('/profile/stats/feedback' as never)}
+                variant="outline"
+                size="sm"
+                onPress={() => void statsQuery.refetch()}
               >
-                <Text style={styles.buttonText}>Abrir bandeja</Text>
+                <Text style={styles.outlineText}>{t('common.retry')}</Text>
               </Button>
-            </Card>
-          </>
-        )}
+            </View>
+          ) : (
+            <View style={styles.grid}>
+              <StatTile
+                icon={UserGroupIcon}
+                label={t('profile.statsPage.users')}
+                value={formatNumber(statsQuery.data?.totalUsers ?? 0)}
+              />
+              <StatTile
+                icon={FolderKanbanIcon}
+                label={t('profile.statsPage.groups')}
+                value={formatNumber(statsQuery.data?.totalGroups ?? 0)}
+              />
+            </View>
+          )}
+        </View>
+        <View style={styles.section}>
+          <View style={styles.feedbackTop}>
+            <View style={styles.feedbackCopy}>
+              <Text style={styles.feedbackTitle}>
+                {t('profile.statsPage.feedback')}
+              </Text>
+              <Text style={styles.copy}>
+                {t('profile.statsPage.feedbackCopy')}
+              </Text>
+            </View>
+            <View style={styles.iconTile}>
+              <HugeiconsIcon
+                icon={Alert02Icon}
+                size={20}
+                color={colors.primary}
+              />
+            </View>
+          </View>
+          <Button
+            size="lg"
+            onPress={() => push('/profile/stats/feedback' as never)}
+          >
+            <Text style={styles.buttonText}>
+              {t('profile.statsPage.openFeedbackInbox')}
+            </Text>
+          </Button>
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <View style={styles.stat}>
-      <Text style={styles.statLabel}>{label}</Text>
-      <Text style={styles.statValue}>{value}</Text>
-    </View>
-  );
-}
+const numberFormat = new Intl.NumberFormat('es-CO');
+const formatNumber = (value: number) => numberFormat.format(value);
 
-function formatNumber(value: number) {
-  return new Intl.NumberFormat('es-CO').format(value);
-}
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: '#FAFAFA' },
-  content: { padding: 16, paddingBottom: 152, gap: 16 },
-  header: {
+  section: { ...sectionStyle, gap: 16, padding: 16 },
+  copy: { color: colors.muted, fontSize: 14, lineHeight: 24 },
+  grid: { flexDirection: 'row', gap: 12 },
+  outlineText: { color: colors.foreground, fontSize: 14, fontWeight: '500' },
+  feedbackTop: {
+    alignItems: 'flex-start',
     flexDirection: 'row',
-    alignItems: 'center',
+    gap: 12,
     justifyContent: 'space-between',
   },
-  back: { color: '#202124', fontSize: 34 },
-  title: { color: '#0F172A', fontSize: 24, fontWeight: '600' },
-  card: {
-    gap: 12,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 28,
-    padding: 18,
-    backgroundColor: '#FFFFFF',
-  },
-  copy: { color: '#64748B', fontSize: 14, lineHeight: 21 },
-  grid: { flexDirection: 'row', gap: 12 },
-  stat: { flex: 1, borderRadius: 20, backgroundColor: '#F8FAFC', padding: 14 },
-  statLabel: { color: '#94A3B8', fontSize: 12 },
-  statValue: {
-    color: '#0F172A',
-    fontSize: 28,
-    fontWeight: '600',
-    marginTop: 8,
-  },
-  button: {
-    height: 48,
-    borderRadius: 24,
+  feedbackCopy: { flex: 1, gap: 4 },
+  feedbackTitle: { color: colors.foreground, fontSize: 18, fontWeight: '600' },
+  iconTile: {
     alignItems: 'center',
+    backgroundColor: 'rgba(222, 3, 77, 0.1)',
+    borderRadius: radii['2xl'],
+    height: 40,
     justifyContent: 'center',
-    backgroundColor: '#DE034D',
+    width: 40,
   },
-  buttonText: { color: '#FFFFFF', fontSize: 14, fontWeight: '600' },
-  errorState: { gap: 10 },
+  buttonText: {
+    color: colors.primaryForeground,
+    fontSize: 14,
+    fontWeight: '500',
+  },
 });

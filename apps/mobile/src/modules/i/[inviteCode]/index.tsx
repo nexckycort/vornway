@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Alert, Image, StyleSheet, Text } from 'react-native';
+import { Alert, Image, StyleSheet } from 'react-native';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Screen, ScreenHeader } from '@/components/ui/screen';
 import { Spinner } from '@/components/ui/spinner';
+import { Text } from '@/components/ui/text';
 import { api } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { useUsernameRequirement } from '../../username/use-username-requirement';

@@ -3,11 +3,11 @@ import {
   Pressable,
   type StyleProp,
   StyleSheet,
-  Text,
   View,
   type ViewProps,
   type ViewStyle,
 } from 'react-native';
+import { Text } from '@/components/ui/text';
 
 type NativeViewProps = Omit<ViewProps, 'style'> & {
   style?: StyleProp<ViewStyle>;

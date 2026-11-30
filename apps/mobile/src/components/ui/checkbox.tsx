@@ -4,10 +4,10 @@ import {
   type PressableProps,
   type StyleProp,
   StyleSheet,
-  Text,
   View,
   type ViewStyle,
 } from 'react-native';
+import { Text } from '@/components/ui/text';
 
 type CheckboxProps = Omit<
   PressableProps,

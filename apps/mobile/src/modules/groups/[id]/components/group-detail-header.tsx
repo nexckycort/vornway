@@ -3,8 +3,9 @@ import {
   type IoniconsIconName,
 } from '@react-native-vector-icons/ionicons';
 import { Image } from 'expo-image';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/ui/button';
+import { Text } from '@/components/ui/text';
 
 type Member = {
   id: string;

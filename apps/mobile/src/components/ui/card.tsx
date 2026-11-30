@@ -1,11 +1,7 @@
 import * as React from 'react';
-import {
-  StyleSheet,
-  Text,
-  type TextProps,
-  View,
-  type ViewProps,
-} from 'react-native';
+import { StyleSheet, type TextProps, View, type ViewProps } from 'react-native';
+import { Text } from '@/components/ui/text';
+import { colors, radii } from '@/theme';
 
 type CardSize = 'default' | 'sm';
 
@@ -87,9 +83,9 @@ function CardFooter({ style, ...props }: ViewProps) {
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#FFFFFF',
-    borderColor: 'rgba(15, 23, 42, 0.1)',
-    borderRadius: 12,
+    backgroundColor: colors.card,
+    borderColor: 'rgba(10, 10, 10, 0.1)',
+    borderRadius: radii['2xl'],
     borderWidth: StyleSheet.hairlineWidth,
     flexDirection: 'column',
     gap: 16,

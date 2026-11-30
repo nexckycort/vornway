@@ -1,10 +1,10 @@
 import {
   type StyleProp,
   StyleSheet,
-  Text,
   type TextProps,
   type TextStyle,
 } from 'react-native';
+import { Text } from '@/components/ui/text';
 
 type BadgeVariant =
   | 'default'

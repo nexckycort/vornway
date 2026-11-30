@@ -15,7 +15,6 @@ import {
   ScrollView,
   Share,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
 import { Button } from '@/components/ui/button';
@@ -35,6 +34,7 @@ import {
 } from '@/components/ui/drawer';
 import { Screen } from '@/components/ui/screen';
 import { Spinner } from '@/components/ui/spinner';
+import { Text } from '@/components/ui/text';
 import { api } from '@/lib/api';
 import {
   cacheGroupExpenses,

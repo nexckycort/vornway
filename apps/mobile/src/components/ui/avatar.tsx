@@ -4,12 +4,12 @@ import {
   type ImageProps,
   type StyleProp,
   StyleSheet,
-  Text,
   type TextProps,
   View,
   type ViewProps,
   type ViewStyle,
 } from 'react-native';
+import { Text } from '@/components/ui/text';
 
 type AvatarSize = 'default' | 'sm' | 'lg';
 

@@ -6,13 +6,13 @@ import {
   ScrollView,
   type ScrollViewInstance,
   StyleSheet,
-  Text,
   useWindowDimensions,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Text } from '@/components/ui/text';
 import { authClient, getAuthCallbackURL } from '@/lib/auth-client';
 import { useI18n } from '@/lib/i18n';
 

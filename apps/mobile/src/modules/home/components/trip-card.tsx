@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import {
   Avatar,
   AvatarFallback,
@@ -8,6 +8,7 @@ import {
   AvatarImage,
 } from '@/components/ui/avatar';
 import { Card } from '@/components/ui/card';
+import { Text } from '@/components/ui/text';
 import type { HomeTrip } from '../home.types';
 import { homeCardStyles } from './home-card';
 

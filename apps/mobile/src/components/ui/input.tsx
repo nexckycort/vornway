@@ -1,8 +1,9 @@
 import { StyleSheet, TextInput, type TextInputProps } from 'react-native';
+import { colors, fonts, radii } from '@/theme';
 
 function Input({
   style,
-  placeholderTextColor = '#94A3B8',
+  placeholderTextColor = colors.subtle,
   ...props
 }: TextInputProps) {
   return (
@@ -16,16 +17,17 @@ function Input({
 
 const styles = StyleSheet.create({
   input: {
-    backgroundColor: 'transparent',
-    borderColor: '#D1D5DB',
-    borderRadius: 8,
+    backgroundColor: 'rgba(229, 229, 229, 0.3)',
+    borderColor: colors.input,
+    borderRadius: radii.full,
     borderWidth: 1,
-    color: '#111827',
-    fontSize: 16,
-    height: 36,
+    color: colors.foreground,
+    fontFamily: fonts.regular,
+    fontSize: 15,
+    height: 44,
     minWidth: 0,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingHorizontal: 16,
+    paddingVertical: 0,
   },
 });
 

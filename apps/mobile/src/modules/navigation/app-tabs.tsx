@@ -1,7 +1,10 @@
 import {
-  Ionicons,
-  type IoniconsIconName,
-} from '@react-native-vector-icons/ionicons';
+  CompassIcon,
+  HomeIcon,
+  UserGroupIcon,
+  UserIcon,
+} from '@hugeicons/core-free-icons';
+import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react-native';
 import {
   GlassTabBar,
   GlassTabButton,
@@ -12,8 +15,9 @@ import {
 import { useRouter } from 'expo-router';
 import { TabList, TabSlot, Tabs, TabTrigger } from 'expo-router/ui';
 import { useI18n } from '@/lib/i18n';
+import { colors } from '@/theme';
 
-type TabItem = GlassTabItem & { href: string; iconName: IoniconsIconName };
+type TabItem = GlassTabItem & { href: string; glyph: IconSvgElement };
 
 export default function AppTabs() {
   const router = useRouter();
@@ -23,25 +27,25 @@ export default function AppTabs() {
       name: 'index',
       href: '/',
       label: t('bottomBar.home'),
-      iconName: 'home-outline',
+      glyph: HomeIcon,
     },
     {
       name: 'friends',
       href: '/friends',
       label: t('bottomBar.friends'),
-      iconName: 'people-outline',
+      glyph: UserGroupIcon,
     },
     {
       name: 'spaces',
       href: '/spaces',
       label: t('bottomBar.groups'),
-      iconName: 'grid-outline',
+      glyph: CompassIcon,
     },
     {
       name: 'profile',
       href: '/profile',
       label: t('bottomBar.profile'),
-      iconName: 'person-outline',
+      glyph: UserIcon,
     },
   ];
 
@@ -53,9 +57,9 @@ export default function AppTabs() {
           <GlassTabBar
             haptics
             theme={{
-              activeTint: '#DE034D',
-              inactiveTint: '#777777',
-              highlight: 'rgba(222, 3, 77, 0.12)',
+              activeTint: colors.primary,
+              inactiveTint: colors.subtle,
+              highlight: 'rgba(255, 255, 255, 0.6)',
               glassTint: 'rgba(255, 255, 255, 0.55)',
               solidFallback: 'rgba(255, 255, 255, 0.96)',
             }}
@@ -64,7 +68,7 @@ export default function AppTabs() {
               if (item) router.navigate(item.href as never);
             }}
           >
-            {items.map(({ href, iconName, ...item }, index) => (
+            {items.map(({ href, glyph, ...item }, index) => (
               <TabTrigger
                 key={item.name}
                 name={item.name}
@@ -75,7 +79,7 @@ export default function AppTabs() {
                   item={{
                     ...item,
                     renderIcon: ({ tint, size }) => (
-                      <Ionicons name={iconName} color={tint} size={size} />
+                      <HugeiconsIcon icon={glyph} color={tint} size={size} />
                     ),
                   }}
                   index={index}

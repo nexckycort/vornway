@@ -1,6 +1,7 @@
 import type { ExpoConfig } from 'expo/config';
 import { loadRepoEnv } from './scripts/load-repo-env.ts';
 import { SPLASH } from './src/config/splash.ts';
+import { fontFiles } from './src/theme/index.ts';
 
 const EAS_PROJECT_ID = 'e542d974-339e-4cb5-8ff3-25b832567759';
 
@@ -93,6 +94,15 @@ const config: ExpoConfig = {
     ['expo-camera', { microphonePermission: false, recordAudioAndroid: false }],
     ['expo-image-picker', { microphonePermission: false }],
     'expo-notifications',
+    [
+      'expo-font',
+      {
+        fonts: fontFiles.map(
+          (name) =>
+            `./node_modules/@expo-google-fonts/poppins/${name.split('_')[1]}/${name}.ttf`,
+        ),
+      },
+    ],
     'expo-router',
     [
       'expo-splash-screen',

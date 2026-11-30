@@ -9,11 +9,11 @@ import {
   Pressable,
   type StyleProp,
   StyleSheet,
-  Text,
   View,
   type ViewProps,
   type ViewStyle,
 } from 'react-native';
+import { Text } from '@/components/ui/text';
 
 type DrawerSide = 'top' | 'right' | 'bottom' | 'left';
 type DrawerViewProps = Omit<ViewProps, 'style'> & {

@@ -1,4 +1,5 @@
-import { StyleSheet, Text, type TextProps } from 'react-native';
+import { StyleSheet, type TextProps } from 'react-native';
+import { Text } from '@/components/ui/text';
 
 function Label({ style, ...props }: TextProps) {
   return <Text style={[styles.label, style]} {...props} />;

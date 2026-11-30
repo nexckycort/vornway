@@ -1,11 +1,6 @@
 import { useMemo, useState } from 'react';
-import {
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-  type ViewProps,
-} from 'react-native';
+import { Pressable, StyleSheet, View, type ViewProps } from 'react-native';
+import { Text } from '@/components/ui/text';
 
 type CalendarProps = ViewProps & {
   value?: Date;

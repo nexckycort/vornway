@@ -11,7 +11,7 @@ export type CachedGroupExpense = {
 };
 
 const storageKey = (groupId: string) =>
-  `vornway:cache:group-expenses:${groupId}`;
+  `vornway.cache.group-expenses.${groupId}`;
 
 export async function readCachedGroupExpenses(
   groupId: string,

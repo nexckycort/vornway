@@ -1,7 +1,6 @@
 import {
   Add01Icon,
   BellRingIcon,
-  ChevronLeftIcon,
   Refresh01Icon,
 } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react-native';
@@ -13,6 +12,7 @@ import { memo, useEffect } from 'react';
 import { Pressable, SectionList, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '@/components/ui/button';
+import { PageHeader } from '@/components/ui/page-header';
 import { Text } from '@/components/ui/text';
 import { api } from '@/lib/api';
 import { type MessageKey, useI18n } from '@/lib/i18n';
@@ -50,24 +50,10 @@ export default function NotificationsScreen() {
   };
   return (
     <SafeAreaView style={styles.screen}>
-      <View style={styles.header}>
-        <Button
-          variant="outline"
-          size="icon"
-          accessibilityLabel={t('common.back')}
-          onPress={() => router.replace('/(tabs)' as never)}
-        >
-          <HugeiconsIcon
-            icon={ChevronLeftIcon}
-            size={24}
-            color={colors.heading}
-          />
-        </Button>
-        <Text numberOfLines={1} style={styles.headerTitle}>
-          {t('notifications.title')}
-        </Text>
-        <View style={styles.headerSpacer} />
-      </View>
+      <PageHeader
+        title={t('notifications.title')}
+        onBack={() => router.replace('/(tabs)' as never)}
+      />
       <SectionList
         sections={sections}
         keyExtractor={(item) => item.id}
@@ -227,22 +213,6 @@ const rowDivider = '#ECECEC';
 
 const styles = StyleSheet.create({
   screen: { backgroundColor: colors.card, flex: 1 },
-  header: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingBottom: 16,
-    paddingHorizontal: 16,
-    paddingTop: 16,
-  },
-  headerTitle: {
-    color: colors.foreground,
-    flexShrink: 1,
-    fontSize: 16,
-    fontWeight: '500',
-    paddingHorizontal: 8,
-  },
-  headerSpacer: { height: 44, width: 44 },
   content: {
     flexGrow: 1,
     paddingBottom: 152,

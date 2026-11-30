@@ -5,12 +5,13 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/ui/button';
+import { PageHeader } from '@/components/ui/page-header';
 import { Text } from '@/components/ui/text';
 import { api } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { colors, radii } from '@/theme';
 import { ActivityRow } from '../components/activity-row';
-import { DebtHeader, DebtPage } from '../components/debt-page';
+import { DebtPage, debtHeaderStyles } from '../components/debt-page';
 import { type DebtSheetState, DebtSheet } from '../components/debt-sheet';
 import { debtPalette } from '../components/styles';
 import {
@@ -31,8 +32,8 @@ export default function DebtDetailScreen() {
   });
   const debt = debtQuery.data;
   const header = (
-    <DebtHeader
-      variant="detail"
+    <PageHeader
+      style={debtHeaderStyles.detail}
       title={t('debts.detailTitle')}
       onBack={() => router.replace('/debts' as never)}
       action={

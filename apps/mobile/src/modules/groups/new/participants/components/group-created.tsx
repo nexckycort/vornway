@@ -4,9 +4,9 @@ import { Image } from 'expo-image';
 import { ScrollView, Share, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '@/components/ui/button';
+import { PageHeader } from '@/components/ui/page-header';
 import { Text } from '@/components/ui/text';
 import { useI18n } from '@/lib/i18n';
-import { PageHeader } from '@/modules/groups/[id]/reports/components/page-header';
 import { colors } from '@/theme';
 
 export function GroupCreated({
@@ -29,7 +29,6 @@ export function GroupCreated({
     <SafeAreaView style={styles.screen}>
       <PageHeader
         title={t('groups.participants.createdGroupAlt')}
-        backLabel={t('common.back')}
         onBack={onBack}
       />
       <ScrollView contentContainerStyle={styles.content}>

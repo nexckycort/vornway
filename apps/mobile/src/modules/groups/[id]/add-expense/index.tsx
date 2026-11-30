@@ -5,6 +5,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/ui/button';
+import { PageHeader } from '@/components/ui/page-header';
 import { Text } from '@/components/ui/text';
 import { api } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
@@ -16,7 +17,6 @@ import {
 import { SplitMethodDrawer } from '@/modules/expenses/components/options-drawer';
 import {
   Notice,
-  PageHeader,
   PageScreen,
   SubmitBar,
   SubmitButton,

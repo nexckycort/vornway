@@ -57,7 +57,7 @@ export default function GroupDetailScreen() {
     useState<TimelineExpense | null>(null);
   useEffect(() => {
     if (!id) return;
-    void SecureStore.getItemAsync(`vornway:expense-pins:${id}`).then(
+    void SecureStore.getItemAsync(`vornway.expense-pins.${id}`).then(
       (value) => {
         if (!value) return;
         try {
@@ -181,7 +181,7 @@ export default function GroupDetailScreen() {
         ? current.filter((item) => item !== expenseId)
         : [...current, expenseId];
       void SecureStore.setItemAsync(
-        `vornway:expense-pins:${id}`,
+        `vornway.expense-pins.${id}`,
         JSON.stringify(next),
       );
       return next;

@@ -3,6 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/ui/button';
+import { PageHeader } from '@/components/ui/page-header';
 import { Spinner } from '@/components/ui/spinner';
 import { Text } from '@/components/ui/text';
 import { api } from '@/lib/api';
@@ -14,7 +15,6 @@ import { AmountHeader, CurrencyDrawer } from '../components/currency';
 import { SplitMethodDrawer } from '../components/options-drawer';
 import {
   Notice,
-  PageHeader,
   PageScreen,
   SubmitBar,
   SubmitButton,

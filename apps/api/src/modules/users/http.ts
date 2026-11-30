@@ -22,6 +22,9 @@ export const UsersHandlers = HttpApiBuilder.group(Api, 'users', (handlers) =>
         Effect.flatMap(CurrentUser, (user) =>
           users.updateImage(user.id, payload.dataUrl),
         ),
+      )
+      .handle('remove', () =>
+        Effect.flatMap(CurrentUser, (user) => users.remove(user.id)),
       );
   }),
 ).pipe(Layer.provide(Users.layer));

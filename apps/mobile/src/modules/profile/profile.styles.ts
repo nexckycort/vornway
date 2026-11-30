@@ -105,6 +105,17 @@ export const styles = StyleSheet.create({
     gap: 8,
   },
   logoutText: { color: '#FFFFFF', fontSize: 15, fontWeight: '500' },
+  deleteAccountButton: {
+    height: 48,
+    borderRadius: 24,
+    margin: 8,
+    borderColor: '#FCA5A5',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexDirection: 'row',
+    gap: 8,
+  },
+  deleteAccountText: { color: '#EF4444', fontSize: 15, fontWeight: '500' },
   modalBackdrop: {
     flex: 1,
     justifyContent: 'flex-end',

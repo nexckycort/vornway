@@ -30,6 +30,7 @@ import {
   getPushNotificationStatus,
   type PushNotificationStatus,
 } from '@/lib/push-notifications';
+import { DeleteAccountCard } from './delete-account';
 import { styles } from './profile.styles';
 import type { ProfileSession } from './profile.types';
 import { QrScanner } from './qr-scanner';
@@ -392,6 +393,8 @@ export default function ProfileScreen() {
             )}
           </Button>
         </Card>
+
+        <DeleteAccountCard />
       </ScrollView>
 
       <QrScanner

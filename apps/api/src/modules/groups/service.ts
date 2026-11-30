@@ -28,6 +28,7 @@ import { makeInternalFailure } from '#/infrastructure/http/errors';
 import { getVersionedGroupImageUrl } from '#/infrastructure/storage/image-urls';
 import { Storage } from '#/infrastructure/storage/storage';
 import { buildGroupCsv, groupExportSelect } from './csv';
+import { deleteGroupRows } from './group-deletion';
 import { type ListQuery, makeGroupLister } from './group-list';
 import {
   activeExpenses,
@@ -299,17 +300,18 @@ export class Groups extends Context.Service<
           )
           .pipe(required(() => new GroupNotFound()));
 
-        yield* database.transaction(async (tx) => {
-          await tx.expenseParticipant.deleteMany({
-            where: { expense: { groupId } },
-          });
-          await tx.expense.deleteMany({ where: { groupId } });
-          await tx.goal.deleteMany({ where: { groupId } });
-          await tx.expenseCategory.deleteMany({ where: { groupId } });
-          await tx.groupMember.deleteMany({ where: { groupId } });
-          await tx.group.delete({ where: { id: groupId } });
-        });
+        const attachments = yield* database.transaction((tx) =>
+          deleteGroupRows(tx, groupId),
+        );
         if (group.imageUrl) yield* deleteImage(group.imageUrl);
+        yield* Effect.forEach(
+          attachments,
+          (attachment) =>
+            storage
+              .deleteExpenseAttachment(attachment)
+              .pipe(Effect.ignore({ log: true })),
+          { concurrency: 'unbounded', discard: true },
+        );
         return { id: group.id };
       });
 

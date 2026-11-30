@@ -113,6 +113,7 @@ describe('Api contract', () => {
       'GET /api/users/search → 200 400 401 500 503',
       'PATCH /api/users/me/username → 200 400 401 404 409 500 503',
       'PATCH /api/users/me/image → 200 400 401 404 500 503',
+      'DELETE /api/users/me → 200 400 401 404 500 503',
     ]);
   });
 });

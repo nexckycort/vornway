@@ -18,6 +18,7 @@ export const Username = TrimmedString.check(
 export const UserImage = Schema.Struct({
   imageUrl: Schema.NullOr(Schema.String),
 });
+export const DeletedUser = Schema.Struct({ id: Schema.String });
 export const UpdatedUsername = Schema.Struct({
   id: Schema.String,
   username: Schema.NullOr(Schema.String),
@@ -90,6 +91,12 @@ export class UsersApi extends HttpApiGroup.make('users')
       }),
       success: UserImage,
       error: [UserNotFound, UserImageRejected],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.delete('remove', '/api/users/me', {
+      success: DeletedUser,
+      error: UserNotFound,
     }),
   )
   .middleware(SessionAuth) {}

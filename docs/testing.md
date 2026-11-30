@@ -26,7 +26,7 @@ testEffect('...', () =>
   - `push`: `subscriptions`, `revoked`, `sent`, and `unavailable = true` to make every call fail. Revoking only removes the caller's own subscription, like the real service;
   - `http`: `requests`, everything that went through `HttpClient`.
 
-  Options: `http` (`(request) => Response`, answers outbound requests; the default answers 503, so an unexpected call fails visibly) and `extraRoutes` (a test-only `HttpApi`, how `AdminOnly` and `ErrorBoundary` are tested).
+  Options: `http` (`(request) => Response`, answers outbound requests; the default answers 503, so an unexpected call fails visibly), `config` (extra environment variables on top of `testkit/config.ts`) and `extraRoutes` (a test-only `HttpApi`, how `AdminOnly` and `ErrorBoundary` are tested).
 - `signIn(app, email)`: real email-OTP sign-in through `/api/auth/*`; returns `{ device, id, email }`. A `device` keeps its own cookies and has `get/post/put/patch/delete`, answering `{ status, body }`; `post/put/patch/delete` take an optional JSON body. Use one per simulated user.
 - `testEffect(name, body)`: `bun:test` counterpart of `it.effect`; the body runs in a scope, so the app closes with the test.
 - Logs are silent; set `TEST_LOGS=1` to see them.

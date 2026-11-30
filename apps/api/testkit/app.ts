@@ -22,6 +22,7 @@ type Fetch = (path: string, init?: RequestInit) => Effect.Effect<Response>;
 export const makeTestApp = Effect.fn(function* (
   options: {
     readonly http?: OutboundHandler;
+    readonly config?: Record<string, string>;
     readonly extraRoutes?: Layer.Layer<
       never,
       never,
@@ -48,7 +49,10 @@ export const makeTestApp = Effect.fn(function* (
         HttpServer.layerServices,
       ]),
       Layer.provide([DatabaseClient.layer, ErrorCapture.layerLog]),
-      Layer.provide([testConfig({ DATABASE_URL: db.url }), BunCrypto.layer]),
+      Layer.provide([
+        testConfig({ DATABASE_URL: db.url, ...options.config }),
+        BunCrypto.layer,
+      ]),
       Layer.provideMerge(
         process.env.TEST_LOGS ? Layer.empty : Logger.layer([]),
       ),

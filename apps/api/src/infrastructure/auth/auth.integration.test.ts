@@ -7,7 +7,7 @@ import {
   HttpApiEndpoint,
   HttpApiGroup,
 } from 'effect/http-api';
-import { makeTestApp } from '../../../testkit/app';
+import { type Device, makeTestApp } from '../../../testkit/app';
 import { testEffect } from '../../../testkit/effect';
 import { signIn } from '../../../testkit/login';
 import { AdminOnlyLive } from './http';
@@ -87,6 +87,71 @@ describe('AdminOnly', () => {
         error: 'No autorizado',
       });
       expect((yield* admin.device.get('/api/test/admin')).status).toBe(200);
+    }),
+  );
+});
+
+describe('store review login', () => {
+  const REVIEW = { email: 'revision@nyv.app', otp: '246810' };
+  const config = {
+    REVIEW_LOGIN_EMAIL: 'Revision@nyv.app',
+    REVIEW_LOGIN_OTP: REVIEW.otp,
+  };
+
+  const requestCode = (device: Device, email: string) =>
+    device.post('/api/auth/email-otp/send-verification-otp', {
+      email,
+      type: 'sign-in',
+    });
+
+  testEffect('signs the review account in with the configured code', () =>
+    Effect.gen(function* () {
+      const app = yield* makeTestApp({ config });
+      const device = app.device();
+
+      yield* requestCode(device, REVIEW.email);
+      const signedIn = yield* device.post('/api/auth/sign-in/email-otp', {
+        email: REVIEW.email,
+        otp: REVIEW.otp,
+      });
+
+      expect(signedIn.status).toBe(200);
+      expect(app.email.messages).toEqual([]);
+      expect(
+        (yield* device.get('/api/users/search?query=revision')).status,
+      ).toBe(200);
+    }),
+  );
+
+  testEffect('keeps emailing random codes to everyone else', () =>
+    Effect.gen(function* () {
+      const app = yield* makeTestApp({ config });
+      const device = app.device();
+
+      yield* requestCode(device, 'ana@vornway.test');
+      const withReviewCode = yield* device.post('/api/auth/sign-in/email-otp', {
+        email: 'ana@vornway.test',
+        otp: REVIEW.otp,
+      });
+
+      expect(app.email.messages.map((message) => message.to)).toEqual([
+        'ana@vornway.test',
+      ]);
+      expect(app.email.otpFor('ana@vornway.test')).not.toBe(REVIEW.otp);
+      expect(withReviewCode.status).not.toBe(200);
+    }),
+  );
+
+  testEffect('treats the review address like any other when unset', () =>
+    Effect.gen(function* () {
+      const app = yield* makeTestApp();
+      const device = app.device();
+
+      yield* requestCode(device, REVIEW.email);
+
+      expect(app.email.messages.map((message) => message.to)).toEqual([
+        REVIEW.email,
+      ]);
     }),
   );
 });

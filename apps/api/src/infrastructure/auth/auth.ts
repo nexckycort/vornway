@@ -1,4 +1,4 @@
-import { Context, Effect, Layer, Redacted } from 'effect';
+import { Context, Effect, Layer, Option, Redacted } from 'effect';
 import { env } from '#/config/env';
 import { DatabaseClient } from '#/infrastructure/database/database';
 import { Email } from '#/infrastructure/email/email';
@@ -18,6 +18,7 @@ export class Auth extends Context.Service<
       const nodeEnv = yield* env.nodeEnv;
       const googleClientId = yield* env.googleClientId;
       const googleClientSecret = yield* env.googleClientSecret;
+      const reviewLogin = yield* env.reviewLogin;
       const run = Effect.runPromiseWith(yield* Effect.context());
 
       return Auth.of({
@@ -32,6 +33,12 @@ export class Auth extends Context.Service<
           },
           sendVerificationOtp: ({ email: to, otp }) =>
             run(email.sendOtp(to, otp)),
+          reviewLogin: Option.getOrUndefined(
+            Option.map(reviewLogin, (login) => ({
+              email: login.email.trim().toLowerCase(),
+              otp: Redacted.value(login.otp),
+            })),
+          ),
         }),
       });
     }),

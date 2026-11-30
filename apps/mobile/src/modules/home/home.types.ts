@@ -20,11 +20,13 @@ export type HomeExpense = {
   paidBy: string;
   participantCount: number;
   balance: string;
+  balanceTone?: 'positive' | 'negative' | 'neutral';
   createdAtLabel: string;
 };
 
 export type HomeDebt = {
   id: string;
+  name?: string;
   counterpartyName: string;
   directionLabel: string;
   remaining: string;

@@ -1,30 +1,36 @@
-import {
-  Ionicons,
-  type IoniconsIconName,
-} from '@react-native-vector-icons/ionicons';
-import { StyleSheet, View } from 'react-native';
-import { Button } from '@/components/ui/button';
+import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react-native';
+import type { ReactNode } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/ui/text';
 import { useI18n } from '@/lib/i18n';
+import { colors, radii } from '@/theme';
 
 export function HomeSection({
   title,
   children,
   onViewAll,
+  spacing = 'default',
 }: {
   title: string;
-  children: React.ReactNode;
+  children: ReactNode;
   onViewAll?: () => void;
+  spacing?: 'default' | 'compact';
 }) {
   const { t } = useI18n();
   return (
-    <View style={styles.section}>
+    <View
+      style={[styles.section, spacing === 'compact' && styles.sectionCompact]}
+    >
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>{title}</Text>
         {onViewAll ? (
-          <Button variant="ghost" size="sm" onPress={onViewAll}>
-            <Text style={styles.viewAll}>{t('common.viewAll')}</Text>
-          </Button>
+          <Pressable accessibilityRole="link" hitSlop={8} onPress={onViewAll}>
+            {({ pressed }) => (
+              <Text style={[styles.viewAll, pressed && styles.pressed]}>
+                {t('common.viewAll')}
+              </Text>
+            )}
+          </Pressable>
         ) : null}
       </View>
       {children}
@@ -35,74 +41,106 @@ export function HomeSection({
 export function ActionCard({
   title,
   icon,
-  primary,
+  variant = 'default',
   onPress,
 }: {
   title: string;
-  icon: IoniconsIconName;
-  primary?: boolean;
+  icon: IconSvgElement;
+  variant?: 'default' | 'primary';
   onPress: () => void;
 }) {
+  const isPrimary = variant === 'primary';
   return (
-    <Button
+    <Pressable
+      accessibilityRole="button"
       onPress={onPress}
-      style={[styles.action, primary && styles.actionPrimary]}
+      style={({ pressed }) => [
+        styles.action,
+        isPrimary ? styles.actionPrimary : styles.actionDefault,
+        pressed && styles.actionPressed,
+      ]}
     >
-      <View style={[styles.actionIcon, primary && styles.actionIconPrimary]}>
-        <Ionicons
-          name={icon}
-          size={21}
-          color={primary ? '#DE034D' : '#DE034D'}
-        />
+      <View
+        style={[
+          styles.actionIcon,
+          isPrimary ? styles.actionIconPrimary : styles.actionIconDefault,
+        ]}
+      >
+        <HugeiconsIcon icon={icon} size={20} color={colors.primary} />
       </View>
-      <Text style={[styles.actionText, primary && styles.actionTextPrimary]}>
+      <Text
+        style={[
+          styles.actionText,
+          isPrimary ? styles.actionTextPrimary : styles.actionTextDefault,
+        ]}
+      >
         {title}
       </Text>
-    </Button>
+    </Pressable>
   );
 }
 
 export const homeCardStyles = StyleSheet.create({
   card: {
-    backgroundColor: '#FFFFFF',
+    boxShadow: '0 1px 2px rgba(0, 0, 0, 0.05)',
+    backgroundColor: colors.card,
     borderRadius: 24,
-    padding: 16,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 3,
-    elevation: 1,
+    paddingHorizontal: 20,
+    paddingVertical: 16,
   },
+  pressed: { transform: [{ translateY: 1 }] },
 });
 
 const styles = StyleSheet.create({
-  section: { marginTop: 28, gap: 14 },
+  section: { gap: 20, marginTop: 32 },
+  sectionCompact: { marginTop: 28 },
   sectionHeader: {
+    alignItems: 'center',
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
   },
-  sectionTitle: { color: '#202124', fontSize: 18, fontWeight: '600' },
-  viewAll: { color: '#777777', fontSize: 13 },
+  sectionTitle: {
+    color: colors.foreground,
+    fontSize: 18,
+    fontWeight: '600',
+    lineHeight: 28,
+  },
+  viewAll: { color: colors.primary, fontSize: 14, fontWeight: '500' },
+  pressed: { opacity: 0.8 },
   action: {
-    flex: 1,
-    height: 118,
+    alignItems: 'flex-start',
     borderRadius: 24,
-    padding: 16,
+    flex: 1,
     justifyContent: 'space-between',
-    backgroundColor: '#FFFFFF',
+    minHeight: 118,
+    padding: 16,
   },
-  actionPrimary: { backgroundColor: '#DE034D' },
+  actionDefault: {
+    boxShadow: '0 10px 20px rgba(0, 0, 0, 0.04)',
+    backgroundColor: colors.card,
+    borderColor: colors.border,
+    borderWidth: 1,
+  },
+  actionPrimary: {
+    boxShadow: '0 8px 10px rgba(222, 3, 77, 0.12)',
+    backgroundColor: colors.primary,
+  },
+  actionPressed: { transform: [{ translateY: 1 }] },
   actionIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 16,
     alignItems: 'center',
+    borderRadius: radii['2xl'],
+    height: 44,
     justifyContent: 'center',
-    backgroundColor: '#FFF0F2',
+    width: 44,
   },
-  actionIconPrimary: { backgroundColor: '#FFFFFF' },
-  actionText: { color: '#242424', fontSize: 15, fontWeight: '600' },
-  actionTextPrimary: { color: '#FFFFFF' },
-  pressed: { opacity: 0.82 },
+  actionIconDefault: { backgroundColor: '#FFF0F2' },
+  actionIconPrimary: { backgroundColor: colors.card },
+  actionText: {
+    fontSize: 14,
+    fontWeight: '600',
+    lineHeight: 20,
+    maxWidth: 120,
+  },
+  actionTextDefault: { color: colors.foreground },
+  actionTextPrimary: { color: colors.primaryForeground },
 });

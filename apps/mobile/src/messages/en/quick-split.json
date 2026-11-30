@@ -80,5 +80,11 @@
   "validationDescription": "Add a description for the expense.",
   "validationAmount": "Enter a valid amount.",
   "validationFriends": "Add at least one friend.",
-  "validationSplit": "Select at least two people to split the expense."
+  "validationSplit": "Select at least two people to split the expense.",
+  "groupNameLabel": "Group name (optional)",
+  "groupNamePlaceholder": "Dinner with friends",
+  "addManualFriend": "Add \"{name}\"",
+  "editFullSplit": "Edit full split",
+  "settleError": "Couldn't record the payment",
+  "sharedItemsTitle": "Shared items"
 }

@@ -1,18 +1,20 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/ui/button';
 import {
   Drawer,
   DrawerContent,
+  DrawerDescription,
   DrawerFooter,
   DrawerHeader,
   DrawerTitle,
 } from '@/components/ui/drawer';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Text } from '@/components/ui/text';
 import { api } from '@/lib/api';
+import { useI18n } from '@/lib/i18n';
+import { colors, radii } from '@/theme';
 
 const ICONS = ['🍽️', '🚗', '🏨', '🎟️', '🛍️', '💸'];
 const COLORS = ['#14B8A6', '#F43F5E', '#F59E0B', '#3B82F6', '#8B5CF6'];
@@ -30,6 +32,7 @@ export function CreateCategoryDrawer({
   onOpenChange,
   onCreated,
 }: Props) {
+  const { t } = useI18n();
   const queryClient = useQueryClient();
   const [name, setName] = useState('');
   const [icon, setIcon] = useState('🍽️');
@@ -53,51 +56,61 @@ export function CreateCategoryDrawer({
     <Drawer open={open} onOpenChange={onOpenChange}>
       <DrawerContent>
         <DrawerHeader>
-          <DrawerTitle>Crear categoría</DrawerTitle>
+          <DrawerTitle>{t('groups.expense.createCategoryTitle')}</DrawerTitle>
+          <DrawerDescription>
+            {t('groups.expense.createCategoryDescription')}
+          </DrawerDescription>
         </DrawerHeader>
-        <Label>Nombre</Label>
-        <Input
-          value={name}
-          onChangeText={setName}
-          placeholder="Comida, transporte..."
-        />
-        <Label>Ícono</Label>
-        <View style={styles.optionRow}>
-          {ICONS.map((item) => (
-            <Button
-              key={item}
-              size="sm"
-              variant={icon === item ? 'default' : 'outline'}
-              onPress={() => setIcon(item)}
+        <View style={styles.body}>
+          <View style={styles.preview}>
+            <View
+              style={[styles.previewIcon, { backgroundColor: `${color}18` }]}
             >
-              <Text
-                style={icon === item ? styles.buttonText : styles.outlineText}
+              <Text style={styles.previewEmoji}>{icon}</Text>
+            </View>
+          </View>
+          <Text style={styles.label}>
+            {t('groups.expense.categoryNameLabel')}
+          </Text>
+          <Input
+            value={name}
+            onChangeText={setName}
+            placeholder={t('groups.expense.categoryPlaceholder')}
+          />
+          <Text style={styles.label}>{t('groups.expense.selectIcon')}</Text>
+          <View style={styles.optionRow}>
+            {ICONS.map((item) => (
+              <Pressable
+                key={item}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: icon === item }}
+                onPress={() => setIcon(item)}
+                style={[styles.option, icon === item && styles.optionActive]}
               >
-                {item}
-              </Text>
-            </Button>
-          ))}
-        </View>
-        <Label>Color</Label>
-        <View style={styles.optionRow}>
-          {COLORS.map((item) => (
-            <Button
-              key={item}
-              size="sm"
-              variant={color === item ? 'default' : 'outline'}
-              onPress={() => setColor(item)}
-            >
-              <Text
-                style={{
-                  color: color === item ? '#FFFFFF' : item,
-                  fontSize: 14,
-                  fontWeight: '600',
-                }}
+                <Text style={styles.optionEmoji}>{item}</Text>
+              </Pressable>
+            ))}
+          </View>
+          <Text style={styles.label}>{t('groups.expense.selectColor')}</Text>
+          <View style={styles.optionRow}>
+            {COLORS.map((item) => (
+              <Pressable
+                key={item}
+                accessibilityRole="radio"
+                accessibilityLabel={t('groups.expense.colorAria', {
+                  color: item,
+                })}
+                accessibilityState={{ selected: color === item }}
+                onPress={() => setColor(item)}
+                style={[
+                  styles.swatchRing,
+                  color === item && { borderColor: item },
+                ]}
               >
-                ●
-              </Text>
-            </Button>
-          ))}
+                <View style={[styles.swatch, { backgroundColor: item }]} />
+              </Pressable>
+            ))}
+          </View>
         </View>
         <DrawerFooter>
           <Button
@@ -106,14 +119,16 @@ export function CreateCategoryDrawer({
               mutation.mutate(undefined, {
                 onError: () =>
                   Alert.alert(
-                    'No se pudo crear la categoría',
-                    'Intenta nuevamente.',
+                    t('groups.expense.createCategoryError'),
+                    t('groups.expense.tryAgain'),
                   ),
               })
             }
           >
             <Text style={styles.buttonText}>
-              {mutation.isPending ? 'Creando...' : 'Crear'}
+              {mutation.isPending
+                ? t('groups.expense.creatingCategory')
+                : t('groups.expense.createCategoryAction')}
             </Text>
           </Button>
         </DrawerFooter>
@@ -123,7 +138,42 @@ export function CreateCategoryDrawer({
 }
 
 const styles = StyleSheet.create({
+  body: { gap: 12 },
+  preview: { alignItems: 'center', marginBottom: 4 },
+  previewIcon: {
+    alignItems: 'center',
+    borderRadius: radii.full,
+    height: 64,
+    justifyContent: 'center',
+    width: 64,
+  },
+  previewEmoji: { fontSize: 28 },
+  label: { color: '#111827', fontSize: 14, fontWeight: '500' },
   optionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  buttonText: { color: '#FFFFFF', fontSize: 14, fontWeight: '600' },
-  outlineText: { color: '#111827', fontSize: 14, fontWeight: '600' },
+  option: {
+    alignItems: 'center',
+    borderColor: colors.border,
+    borderRadius: radii.full,
+    borderWidth: 1,
+    height: 44,
+    justifyContent: 'center',
+    width: 44,
+  },
+  optionActive: { backgroundColor: '#FFF1F2', borderColor: '#F43F5E' },
+  optionEmoji: { fontSize: 20 },
+  swatchRing: {
+    alignItems: 'center',
+    borderColor: 'transparent',
+    borderRadius: radii.full,
+    borderWidth: 2,
+    height: 40,
+    justifyContent: 'center',
+    width: 40,
+  },
+  swatch: { borderRadius: radii.full, height: 28, width: 28 },
+  buttonText: {
+    color: colors.primaryForeground,
+    fontSize: 14,
+    fontWeight: '600',
+  },
 });

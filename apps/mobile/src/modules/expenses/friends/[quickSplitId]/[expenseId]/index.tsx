@@ -1,22 +1,29 @@
+import { UserGroupIcon } from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Alert, StyleSheet } from 'react-native';
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import {
-  Drawer,
-  DrawerContent,
-  DrawerFooter,
-  DrawerHeader,
-  DrawerTitle,
-} from '@/components/ui/drawer';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Screen, ScreenHeader } from '@/components/ui/screen';
+import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Spinner } from '@/components/ui/spinner';
 import { Text } from '@/components/ui/text';
 import { api, withErrorMessage } from '@/lib/api';
+import { authClient } from '@/lib/auth-client';
+import { formatCurrency, useI18n } from '@/lib/i18n';
+import { colors } from '@/theme';
+import {
+  DetailLine,
+  MemberLine,
+  ReceiptActions,
+  ReceiptBody,
+  ReceiptChip,
+  ReceiptHero,
+  ReceiptScreen,
+  ReceiptSection,
+  receiptStyles,
+  SoftPanel,
+} from '../../../components/receipt';
+import { EditDrawer } from './edit-drawer';
+import { SettleDrawer } from './settle-drawer';
 
 export default function QuickSplitExpenseDetailScreen() {
   const { quickSplitId, expenseId, from } = useLocalSearchParams<{
@@ -26,6 +33,12 @@ export default function QuickSplitExpenseDetailScreen() {
   }>();
   const router = useRouter();
   const queryClient = useQueryClient();
+  const { t, locale } = useI18n();
+  const { data: session } = authClient.useSession();
+  const currentUserId = (session as { user?: { id?: string | null } } | null)
+    ?.user?.id;
+  const dateLocale = locale === 'en' ? 'en-US' : 'es-CO';
+  const [settleOpen, setSettleOpen] = useState(false);
   const [settlement, setSettlement] = useState('');
   const [selectedFromId, setFromParticipantId] = useState('');
   const [selectedToId, setToParticipantId] = useState('');
@@ -54,6 +67,8 @@ export default function QuickSplitExpenseDetailScreen() {
       queryClient.invalidateQueries({ queryKey: api.quickSplits.key() }),
     ]);
   const expense = expenseQuery.data ?? null;
+  const money = (value: number) =>
+    formatCurrency(expense?.currency ?? 'COP', value, locale);
   const fromParticipantId =
     selectedFromId || (expense?.participants[0]?.id ?? '');
   const toParticipantId = selectedToId || (expense?.participants[1]?.id ?? '');
@@ -183,17 +198,18 @@ export default function QuickSplitExpenseDetailScreen() {
     try {
       await settlementMutation.mutateAsync(amount);
     } catch {
-      Alert.alert('No se pudo registrar', 'Intenta nuevamente.');
+      Alert.alert(t('quickSplit.settleError'), t('groups.expense.tryAgain'));
       return;
     }
     setSettlement('');
-    Alert.alert('Listo', 'El abono fue registrado.');
+    setSettleOpen(false);
+    Alert.alert(t('quickSplit.settleExpenseSuccess'));
   }
   async function remove() {
     try {
       await deleteMutation.mutateAsync();
     } catch {
-      Alert.alert('No se pudo eliminar', 'Intenta nuevamente.');
+      Alert.alert(t('quickSplit.deleteFailed'), t('groups.expense.tryAgain'));
     }
   }
   function openEdit() {
@@ -222,288 +238,206 @@ export default function QuickSplitExpenseDetailScreen() {
     );
     setEditOpen(true);
   }
+  const youSuffix = (userId: string | null) =>
+    userId && userId === currentUserId ? ` (${t('quickSplit.you')})` : '';
+  const createdAt = expense ? new Date(expense.createdAt) : null;
   return (
-    <Screen>
-      <ScreenHeader
-        title="Detalle del gasto"
-        onBack={() =>
-          router.replace(
-            from === 'home'
-              ? ('/(tabs)' as never)
-              : ('/expenses/friends' as never),
-          )
-        }
-      />
-      {expense ? (
-        <Card style={styles.card}>
-          <Text style={styles.title}>{expense.description}</Text>
-          <Text style={styles.amount}>
-            {expense.amount} {expense.currency}
-          </Text>
-          {expense.metadata?.category ? (
-            <Text style={styles.copy}>
-              Categoría: {expense.metadata.category}
-            </Text>
-          ) : null}
-          {expense.metadata?.items?.length ? (
-            <Card style={styles.itemsCard}>
-              <Text style={styles.label}>Ítems compartidos</Text>
-              {expense.metadata.items.map((item) => (
-                <Text key={`${item.name}-${item.amount}`} style={styles.copy}>
-                  {item.name}: {item.amount} {expense.currency}
-                </Text>
-              ))}
-            </Card>
-          ) : null}
-          <Button variant="outline" onPress={openEdit}>
-            <Text style={styles.outlineText}>Editar gasto</Text>
-          </Button>
-          <Button
-            variant="outline"
-            onPress={() =>
-              router.push({
-                pathname: '/expenses/quick-split',
-                params: { quickSplitId, expenseId, from: 'friends' },
-              } as never)
-            }
-          >
-            <Text style={styles.outlineText}>Editar reparto completo</Text>
-          </Button>
-          {expense.participants.map((participant) => {
-            const participantSettlements = expense.settlements.filter(
-              (item) => item.from.id === participant.id,
-            );
-            const isExpanded = expandedSettlementParticipants[participant.id];
-            const visibleSettlements = isExpanded
-              ? participantSettlements
-              : participantSettlements.slice(0, 2);
-            const remainingSettlements = Math.max(
-              0,
-              participantSettlements.length - 2,
-            );
-            return (
-              <Card key={participant.id} style={styles.participantCard}>
-                <Text style={styles.copy}>
-                  {participant.name}: {participant.share} {expense.currency}
-                </Text>
-                {visibleSettlements.map((item) => (
-                  <Text key={item.id} style={styles.settlementText}>
-                    {item.from.name} → {item.to.name}: {item.amount}{' '}
-                    {item.currency} ·{' '}
-                    {new Date(item.createdAt).toLocaleDateString('es-CO')}
-                  </Text>
-                ))}
-                {remainingSettlements > 0 ? (
-                  <Button
-                    variant="ghost"
-                    onPress={() =>
-                      setExpandedSettlementParticipants((current) => ({
-                        ...current,
-                        [participant.id]: !isExpanded,
-                      }))
-                    }
-                  >
-                    <Text style={styles.settlementToggle}>
-                      {isExpanded
-                        ? 'Ver menos'
-                        : `Ver más (${remainingSettlements})`}
-                    </Text>
-                  </Button>
-                ) : null}
-              </Card>
-            );
-          })}
-          <Text style={styles.label}>Quién paga</Text>
-          {expense.participants.map((participant) => (
-            <Button
-              key={`from-${participant.id}`}
-              variant={
-                fromParticipantId === participant.id ? 'default' : 'outline'
-              }
-              onPress={() => setFromParticipantId(participant.id)}
-            >
-              <Text style={styles.buttonText}>{participant.name}</Text>
-            </Button>
-          ))}
-          <Text style={styles.label}>Quién recibe</Text>
-          {expense.participants.map((participant) => (
-            <Button
-              key={`to-${participant.id}`}
-              variant={
-                toParticipantId === participant.id ? 'default' : 'outline'
-              }
-              onPress={() => setToParticipantId(participant.id)}
-            >
-              <Text style={styles.buttonText}>{participant.name}</Text>
-            </Button>
-          ))}
-          <Input
-            value={settlement}
-            onChangeText={setSettlement}
-            keyboardType="decimal-pad"
-            placeholder="Monto del abono"
-          />
-          <Button
-            disabled={settlementMutation.isPending}
-            onPress={() => void settle()}
-          >
-            {settlementMutation.isPending ? (
-              <Spinner color="#FFFFFF" />
-            ) : (
-              <Text style={styles.buttonText}>Registrar abono</Text>
-            )}
-          </Button>
-          <Button
-            variant="destructive"
-            disabled={deleteMutation.isPending}
-            onPress={() =>
-              Alert.alert('Eliminar gasto', '¿Quieres eliminar este gasto?', [
-                { text: 'Cancelar', style: 'cancel' },
-                {
-                  text: 'Eliminar',
-                  style: 'destructive',
-                  onPress: () => void remove(),
-                },
-              ])
-            }
-          >
-            <Text style={styles.delete}>Eliminar gasto</Text>
-          </Button>
-        </Card>
-      ) : (
-        <Spinner color="#DE034D" />
-      )}
-      <Drawer open={editOpen} onOpenChange={setEditOpen}>
-        <DrawerContent>
-          <DrawerHeader>
-            <DrawerTitle>Editar gasto</DrawerTitle>
-          </DrawerHeader>
-          <Label>Descripción</Label>
-          <Input value={editDescription} onChangeText={setEditDescription} />
-          <Label>Monto</Label>
-          <Input
-            value={editAmount}
-            onChangeText={setEditAmount}
-            keyboardType="decimal-pad"
-          />
-          <Label>Categoría</Label>
-          <Input
-            value={editCategory}
-            onChangeText={setEditCategory}
-            placeholder="Comida, transporte..."
-          />
-          <Label>Método de reparto</Label>
-          {(['equal', 'percentage', 'exact'] as const).map((method) => (
-            <Button
-              key={method}
-              variant={editMethod === method ? 'default' : 'outline'}
-              onPress={() => setEditMethod(method)}
-            >
-              <Text
-                style={
-                  editMethod === method ? styles.buttonText : styles.outlineText
-                }
-              >
-                {method === 'equal'
-                  ? 'Partes iguales'
-                  : method === 'percentage'
-                    ? 'Porcentaje'
-                    : 'Montos exactos'}
-              </Text>
-            </Button>
-          ))}
-          {editMethod !== 'equal'
-            ? (expense?.participants ?? []).map((participant) => (
-                <Input
-                  key={`edit-share-${participant.id}`}
-                  value={editShares[participant.id] ?? ''}
-                  onChangeText={(value) =>
-                    setEditShares((current) => ({
-                      ...current,
-                      [participant.id]: value,
-                    }))
-                  }
-                  keyboardType="decimal-pad"
-                  placeholder={`${participant.name} ${editMethod === 'percentage' ? '%' : 'monto'}`}
+    <ReceiptScreen
+      title={t('quickSplit.detailTitle')}
+      onBack={() =>
+        router.replace(
+          from === 'home'
+            ? ('/(tabs)' as never)
+            : ('/expenses/friends' as never),
+        )
+      }
+    >
+      <ScrollView contentContainerStyle={receiptStyles.scroll}>
+        {expense ? (
+          <View style={receiptStyles.card}>
+            <ReceiptHero
+              icon={
+                <HugeiconsIcon
+                  icon={UserGroupIcon}
+                  size={24}
+                  color={colors.primary}
                 />
-              ))
-            : null}
-          <Label>Ítems compartidos</Label>
-          {editItems.map((item, index) => (
-            <Card key={`${item.name}-${item.amount}`} style={styles.itemRow}>
-              <Input
-                value={item.name}
-                onChangeText={(value) =>
-                  setEditItems((current) =>
-                    current.map((entry, itemIndex) =>
-                      itemIndex === index ? { ...entry, name: value } : entry,
-                    ),
-                  )
-                }
-                placeholder="Descripción del ítem"
-              />
-              <Input
-                value={item.amount}
-                onChangeText={(value) =>
-                  setEditItems((current) =>
-                    current.map((entry, itemIndex) =>
-                      itemIndex === index ? { ...entry, amount: value } : entry,
-                    ),
-                  )
-                }
-                keyboardType="decimal-pad"
-                placeholder="Monto"
-              />
-              <Button
-                variant="outline"
-                onPress={() =>
-                  setEditItems((current) =>
-                    current.filter((_, itemIndex) => itemIndex !== index),
-                  )
-                }
-              >
-                <Text style={styles.outlineText}>Eliminar ítem</Text>
-              </Button>
-            </Card>
-          ))}
-          <Button
-            variant="outline"
-            onPress={() =>
-              setEditItems((current) => [...current, { name: '', amount: '' }])
-            }
-          >
-            <Text style={styles.outlineText}>＋ Agregar ítem</Text>
-          </Button>
-          <DrawerFooter>
-            <Button
-              disabled={updateMutation.isPending}
-              onPress={() =>
-                updateMutation.mutate(undefined, {
-                  onError: () =>
-                    Alert.alert('No se pudo actualizar', 'Intenta nuevamente.'),
-                })
               }
-            >
-              <Text style={styles.buttonText}>Guardar cambios</Text>
-            </Button>
-          </DrawerFooter>
-        </DrawerContent>
-      </Drawer>
-    </Screen>
+              iconBackground="#FFF1F5"
+              description={expense.description}
+              amount={money(expense.amount)}
+              chip={
+                <ReceiptChip
+                  label={expense.quickSplitName}
+                  color={colors.primary}
+                  background="#FFF1F5"
+                />
+              }
+              date={createdAt ? createdAt.toLocaleDateString(dateLocale) : ''}
+              payer={expense.paidBy.name}
+            />
+            <ReceiptBody>
+              <ReceiptSection title={t('quickSplit.payerLabel')}>
+                <MemberLine
+                  name={`${expense.paidBy.name}${youSuffix(expense.paidBy.userId)}`}
+                  image={expense.paidBy.image}
+                  amount={money(expense.amount)}
+                />
+              </ReceiptSection>
+              <ReceiptSection title={t('quickSplit.splitLabel')}>
+                {expense.participants.map((participant) => {
+                  const participantSettlements = expense.settlements.filter(
+                    (item) => item.from.id === participant.id,
+                  );
+                  const isExpanded =
+                    expandedSettlementParticipants[participant.id];
+                  const remainingSettlements = Math.max(
+                    0,
+                    participantSettlements.length - 2,
+                  );
+                  return (
+                    <MemberLine
+                      key={participant.id}
+                      name={`${participant.name}${youSuffix(participant.userId)}`}
+                      image={participant.image}
+                      amount={money(participant.share)}
+                      detail={(isExpanded
+                        ? participantSettlements
+                        : participantSettlements.slice(0, 2)
+                      ).map(
+                        (item) =>
+                          `${t('quickSplit.settlementPaid', {
+                            from: item.from.name,
+                            to: item.to.name,
+                          })} · ${formatCurrency(item.currency, item.amount, locale)} · ${new Date(item.createdAt).toLocaleDateString(dateLocale)}`,
+                      )}
+                    >
+                      {remainingSettlements > 0 ? (
+                        <Pressable
+                          accessibilityRole="button"
+                          onPress={() =>
+                            setExpandedSettlementParticipants((current) => ({
+                              ...current,
+                              [participant.id]: !isExpanded,
+                            }))
+                          }
+                          style={styles.more}
+                        >
+                          <Text style={styles.moreText}>
+                            {isExpanded
+                              ? t('quickSplit.settlementsShowLess')
+                              : t('quickSplit.settlementsShowMore', {
+                                  count: remainingSettlements,
+                                })}
+                          </Text>
+                        </Pressable>
+                      ) : null}
+                    </MemberLine>
+                  );
+                })}
+              </ReceiptSection>
+              {expense.metadata?.category ? (
+                <ReceiptSection title={t('groups.expense.category')}>
+                  <Text style={styles.copy}>{expense.metadata.category}</Text>
+                </ReceiptSection>
+              ) : null}
+              {expense.metadata?.items?.length ? (
+                <ReceiptSection title={t('quickSplit.sharedItemsTitle')}>
+                  <SoftPanel>
+                    {expense.metadata.items.map((item, index) => (
+                      <DetailLine
+                        key={`${item.name}-${String(index)}`}
+                        label={item.name}
+                        value={money(item.amount)}
+                      />
+                    ))}
+                  </SoftPanel>
+                </ReceiptSection>
+              ) : null}
+            </ReceiptBody>
+            <ReceiptActions
+              deleteLabel={t('quickSplit.deleteExpenseTitle')}
+              onDelete={() =>
+                Alert.alert(
+                  t('quickSplit.deleteExpenseTitle'),
+                  t('quickSplit.deleteExpenseCopy'),
+                  [
+                    { text: t('common.cancel'), style: 'cancel' },
+                    {
+                      text: t('common.delete'),
+                      style: 'destructive',
+                      onPress: () => void remove(),
+                    },
+                  ],
+                )
+              }
+              editLabel={t('quickSplit.editExpense')}
+              onEdit={openEdit}
+              primaryLabel={t('quickSplit.settleExpense')}
+              primaryDisabled={expense.participants.length < 2}
+              onPrimary={() => setSettleOpen(true)}
+            />
+          </View>
+        ) : (
+          <Spinner color={colors.primary} />
+        )}
+      </ScrollView>
+      <SettleDrawer
+        open={settleOpen}
+        onOpenChange={setSettleOpen}
+        participants={expense?.participants ?? []}
+        fromId={fromParticipantId}
+        onFromChange={setFromParticipantId}
+        toId={toParticipantId}
+        onToChange={setToParticipantId}
+        amount={settlement}
+        onAmountChange={setSettlement}
+        pending={settlementMutation.isPending}
+        onSubmit={() => void settle()}
+      />
+      <EditDrawer
+        open={editOpen}
+        onOpenChange={setEditOpen}
+        participants={expense?.participants ?? []}
+        currency={expense?.currency ?? 'COP'}
+        description={editDescription}
+        onDescriptionChange={setEditDescription}
+        amount={editAmount}
+        onAmountChange={setEditAmount}
+        category={editCategory}
+        onCategoryChange={setEditCategory}
+        method={editMethod}
+        onMethodChange={setEditMethod}
+        shares={editShares}
+        onShareChange={(id, value) =>
+          setEditShares((current) => ({ ...current, [id]: value }))
+        }
+        items={editItems}
+        onItemsChange={setEditItems}
+        pending={updateMutation.isPending}
+        onSave={() =>
+          updateMutation.mutate(undefined, {
+            onError: () =>
+              Alert.alert(
+                t('groups.expense.updateErrorTitle'),
+                t('groups.expense.tryAgain'),
+              ),
+          })
+        }
+        onEditFull={() => {
+          setEditOpen(false);
+          router.push({
+            pathname: '/expenses/quick-split',
+            params: { quickSplitId, expenseId, from: 'friends' },
+          } as never);
+        }}
+      />
+    </ReceiptScreen>
   );
 }
+
 const styles = StyleSheet.create({
-  card: { gap: 12, margin: 16, padding: 20 },
-  title: { color: '#0F172A', fontSize: 22, fontWeight: '600' },
-  amount: { color: '#DE034D', fontSize: 28, fontWeight: '600' },
-  copy: { color: '#64748B', fontSize: 14 },
-  label: { color: '#0F172A', fontSize: 14, fontWeight: '600' },
-  buttonText: { color: '#FFFFFF', fontSize: 14, fontWeight: '600' },
-  delete: { color: '#B91C1C', fontSize: 14, fontWeight: '600' },
-  outlineText: { color: '#0F172A', fontSize: 14, fontWeight: '600' },
-  participantCard: { gap: 6, padding: 10 },
-  itemsCard: { gap: 6, padding: 10, backgroundColor: '#F8FAFC' },
-  itemRow: { gap: 8, padding: 10, backgroundColor: '#F8FAFC' },
-  settlementText: { color: '#94A3B8', fontSize: 12 },
-  settlementToggle: { color: '#0F172A', fontSize: 12, fontWeight: '600' },
+  copy: { color: colors.text, fontSize: 14 },
+  more: { marginLeft: 48, marginTop: 4 },
+  moreText: { color: colors.foreground, fontSize: 12, fontWeight: '600' },
 });

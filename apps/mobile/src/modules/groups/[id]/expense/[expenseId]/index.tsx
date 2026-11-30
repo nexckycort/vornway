@@ -1,26 +1,21 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Image } from 'expo-image';
-import * as Linking from 'expo-linking';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import {
-  Drawer,
-  DrawerContent,
-  DrawerFooter,
-  DrawerHeader,
-  DrawerTitle,
-} from '@/components/ui/drawer';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Screen, ScreenHeader } from '@/components/ui/screen';
 import { Spinner } from '@/components/ui/spinner';
 import { Text } from '@/components/ui/text';
 import { api } from '@/lib/api';
 import { readCachedGroupExpenses } from '@/lib/group-expense-cache';
+import { formatCurrency, useI18n } from '@/lib/i18n';
+import {
+  ReceiptActions,
+  ReceiptHero,
+  ReceiptScreen,
+  receiptStyles,
+} from '@/modules/expenses/components/receipt';
+import { colors } from '@/theme';
+import { ExpenseReceipt } from './expense-receipt';
+import { QuickEditDrawer } from './quick-edit-drawer';
 import { toExpenseUpdatePayload } from './update-payload';
 
 export default function GroupExpenseDetailScreen() {
@@ -30,6 +25,7 @@ export default function GroupExpenseDetailScreen() {
   }>();
   const router = useRouter();
   const queryClient = useQueryClient();
+  const { t, locale } = useI18n();
   const [editOpen, setEditOpen] = useState(false);
   const [description, setDescription] = useState('');
   const [amount, setAmount] = useState('');
@@ -94,399 +90,133 @@ export default function GroupExpenseDetailScreen() {
   const cachedExpense = cachedExpenseQuery.data?.find(
     (item) => item.id === expenseId,
   );
-  const advancedDetails = expense?.advancedDetails ?? null;
-  const lineItems = expense?.lineItems ?? [];
   const members = groupQuery.data?.members ?? [];
-  const formatDate = (value: string) => {
-    const date = new Date(value);
-    return Number.isNaN(date.getTime())
-      ? ''
-      : date.toLocaleDateString('es-CO', {
-          day: 'numeric',
-          month: 'short',
-          year: 'numeric',
-        });
+  const openQuickEdit = () => {
+    if (!expense) return;
+    setDescription(expense.description);
+    setAmount(String(expense.amount));
+    setCurrency(expense.currency);
+    setEditOpen(true);
   };
-  const getMember = (memberId: string) =>
-    members.find((member) => member.id === memberId);
-  const initials = (name: string) =>
-    name
-      .trim()
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((part) => part[0])
-      .join('')
-      .toUpperCase() || '?';
-  return (
-    <Screen>
-      <ScreenHeader
-        title="Detalle del gasto"
-        onBack={() => router.replace(`/groups/${id}` as never)}
-      />
-      <ScrollView contentContainerStyle={styles.content}>
-        {!expense && cachedExpense ? (
-          <Card style={styles.card}>
-            <Text style={styles.title}>{cachedExpense.description}</Text>
-            <Text style={styles.amount}>
-              {cachedExpense.amount} {cachedExpense.currency}
-            </Text>
-            <Text style={styles.copy}>
-              Este gasto está disponible sin conexión. Vuelve a conectarte para
-              ver participantes y detalles completos.
-            </Text>
-          </Card>
-        ) : !expense ? (
-          <Spinner color="#DE034D" />
-        ) : (
-          <Card style={styles.card}>
-            <Text style={styles.title}>{expense.description}</Text>
-            <Text style={styles.amount}>
-              {expense.amount} {expense.currency}
-            </Text>
-            <Text style={styles.copy}>{formatDate(expense.date)}</Text>
-            {expense.category?.name ? (
-              <View
-                style={[
-                  styles.category,
-                  {
-                    backgroundColor: `${expense.category.color ?? '#0F766E'}22`,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.categoryText,
-                    { color: expense.category.color ?? '#0F766E' },
-                  ]}
-                >
-                  {expense.category.icon ? `${expense.category.icon} ` : ''}
-                  {expense.category.name}
-                </Text>
-              </View>
-            ) : null}
-            <Text style={styles.copy}>
-              {expense.paidBy?.name
-                ? `Pagado por ${expense.paidBy.name}`
-                : 'Gasto compartido'}
-            </Text>
-            {expense.category?.name ? (
-              <Text style={styles.copy}>
-                Categoría: {expense.category.name}
-              </Text>
-            ) : null}
-            {expense.tags?.length ? (
-              <Text style={styles.copy}>
-                Etiquetas: {expense.tags.map((tag) => `#${tag}`).join(' ')}
-              </Text>
-            ) : null}
-            {expense.paidByMembers && expense.paidByMembers.length > 1 ? (
-              <Text style={styles.copy}>
-                Pagado entre{' '}
-                {expense.paidByMembers.map((member) => member.name).join(', ')}
-              </Text>
-            ) : null}
-            <Card style={styles.detailsCard}>
-              <Text style={styles.subtitle}>Pagado por</Text>
-              {(expense.paidByMembers?.length
-                ? expense.paidByMembers
-                : [
-                    {
-                      memberId: expense.paidBy.id,
-                      name: expense.paidBy.name,
-                      amount: expense.amount,
-                    },
-                  ]
-              ).map((payer) => {
-                const member = getMember(payer.memberId);
-                return (
-                  <View key={payer.memberId} style={styles.memberRow}>
-                    <Avatar size="sm">
-                      {member?.image ? (
-                        <AvatarImage source={{ uri: member.image }} />
-                      ) : null}
-                      <AvatarFallback>{initials(payer.name)}</AvatarFallback>
-                    </Avatar>
-                    <Text style={styles.copy}>
-                      {payer.name}
-                      {member?.isCurrentUser ? ' (tú)' : ''}
-                    </Text>
-                    <Text style={styles.memberAmount}>
-                      {payer.amount} {expense.currency}
-                    </Text>
-                  </View>
-                );
-              })}
-            </Card>
-            {advancedDetails ? (
-              <Card style={styles.detailsCard}>
-                <Text style={styles.subtitle}>Detalles avanzados</Text>
-                <Text style={styles.copy}>Tipo: {advancedDetails.type}</Text>
-                {advancedDetails.placeName ? (
-                  <Text style={styles.copy}>
-                    Lugar: {advancedDetails.placeName}
-                  </Text>
-                ) : null}
-                {advancedDetails.address ? (
-                  <Text style={styles.copy}>
-                    Dirección: {advancedDetails.address}
-                  </Text>
-                ) : null}
-                {advancedDetails.mapUrl ? (
-                  <Button
-                    variant="outline"
-                    onPress={() =>
-                      void Linking.openURL(advancedDetails.mapUrl as string)
-                    }
-                  >
-                    <Text style={styles.outline}>Abrir ubicación</Text>
-                  </Button>
-                ) : null}
-                {advancedDetails.contactName ? (
-                  <Text style={styles.copy}>
-                    Contacto: {advancedDetails.contactName}
-                  </Text>
-                ) : null}
-                {advancedDetails.phone ? (
-                  <Text style={styles.copy}>
-                    Teléfono: {advancedDetails.phone}
-                  </Text>
-                ) : null}
-                {advancedDetails.email ? (
-                  <Text style={styles.copy}>
-                    Correo: {advancedDetails.email}
-                  </Text>
-                ) : null}
-                {advancedDetails.bookingCode ? (
-                  <Text style={styles.copy}>
-                    Reserva: {advancedDetails.bookingCode}
-                  </Text>
-                ) : null}
-                {advancedDetails.reservationTime ? (
-                  <Text style={styles.copy}>
-                    Fecha: {advancedDetails.reservationTime}
-                  </Text>
-                ) : null}
-                {advancedDetails.websiteUrl ? (
-                  <Text style={styles.copy}>
-                    Web: {advancedDetails.websiteUrl}
-                  </Text>
-                ) : null}
-                {advancedDetails.notes ? (
-                  <Text style={styles.copy}>
-                    Notas: {advancedDetails.notes}
-                  </Text>
-                ) : null}
-              </Card>
-            ) : null}
-            {expense.sharedSplit?.items?.length ? (
-              <Card style={styles.detailsCard}>
-                <Text style={styles.subtitle}>Gasto compartido</Text>
-                <Text style={styles.copy}>
-                  Total compartido: {expense.sharedSplit.amount}{' '}
-                  {expense.currency}
-                </Text>
-                {expense.sharedSplit.items.map((item) => (
-                  <Text key={`${item.name}-${item.amount}`} style={styles.copy}>
-                    {item.name}: {item.amount} {expense.currency}
-                  </Text>
-                ))}
-              </Card>
-            ) : null}
-            {lineItems.length > 0 ? (
-              <Card style={styles.detailsCard}>
-                <Text style={styles.subtitle}>Desglose</Text>
-                {lineItems.map((item) => (
-                  <Text
-                    key={`${item.memberId}-${item.description}-${item.amount}`}
-                    style={styles.copy}
-                  >
-                    {expense.participants?.find(
-                      (participant) => participant.memberId === item.memberId,
-                    )?.name ?? 'Participante'}{' '}
-                    · {item.description}: {item.amount} {expense.currency}
-                  </Text>
-                ))}
-              </Card>
-            ) : null}
-            {'attachmentUrl' in expense && expense.attachmentUrl ? (
-              <Card style={styles.detailsCard}>
-                <Text style={styles.subtitle}>Adjunto</Text>
-                <Image
-                  source={{ uri: expense.attachmentUrl }}
-                  style={styles.attachment}
-                  contentFit="contain"
-                />
-              </Card>
-            ) : null}
-            <Button
-              variant="outline"
-              onPress={() => {
-                setDescription(expense.description);
-                setAmount(String(expense.amount));
-                setCurrency(expense.currency);
-                setEditOpen(true);
-              }}
-            >
-              <Text style={styles.outline}>Editar gasto</Text>
-            </Button>
-            <Button
-              variant="outline"
-              onPress={() =>
-                router.push({
-                  pathname: '/groups/[id]/add-expense',
-                  params: { id, expenseId },
-                } as never)
-              }
-            >
-              <Text style={styles.outline}>Editar reparto y detalles</Text>
-            </Button>
-            {expense.isSettlement ? (
-              <Button
-                variant="outline"
-                onPress={() =>
-                  router.push(
-                    `/groups/${id}/settle?settlementExpenseId=${expenseId}` as never,
-                  )
-                }
-              >
-                <Text style={styles.outline}>Editar liquidación</Text>
-              </Button>
-            ) : null}
-            {!expense.isSettlement && expense.participants?.length ? (
-              <Card style={styles.detailsCard}>
-                <Text style={styles.subtitle}>Compartido con</Text>
-                {expense.participants.map((participant) => {
-                  const member = getMember(participant.memberId);
-                  return (
-                    <View key={participant.memberId} style={styles.memberRow}>
-                      <Avatar size="sm">
-                        {member?.image ? (
-                          <AvatarImage source={{ uri: member.image }} />
-                        ) : null}
-                        <AvatarFallback>
-                          {initials(participant.name)}
-                        </AvatarFallback>
-                      </Avatar>
-                      <Text style={styles.copy}>
-                        {participant.name}
-                        {member?.isCurrentUser ? ' (tú)' : ''}
-                      </Text>
-                      <Text style={styles.memberAmount}>
-                        {participant.share} {expense.currency}
-                      </Text>
-                    </View>
-                  );
-                })}
-              </Card>
-            ) : null}
-            <Button
-              variant="destructive"
-              disabled={deleteMutation.isPending}
-              onPress={() =>
+  const editFull = () => {
+    setEditOpen(false);
+    router.push({
+      pathname: '/groups/[id]/add-expense',
+      params: { id, expenseId },
+    } as never);
+  };
+  const confirmDelete = () => {
+    if (!expense) return;
+    Alert.alert(
+      expense.isSettlement
+        ? t('groups.detail.deleteSettlementTitle')
+        : t('groups.expense.deleteExpenseTitle'),
+      t('groups.expense.deleteEntryCopy'),
+      [
+        { text: t('common.cancel'), style: 'cancel' },
+        {
+          text: t('common.delete'),
+          style: 'destructive',
+          onPress: () =>
+            deleteMutation.mutate(undefined, {
+              onError: () =>
                 Alert.alert(
-                  expense.isSettlement
-                    ? 'Eliminar liquidación'
-                    : 'Eliminar gasto',
-                  '¿Quieres eliminar este movimiento?',
-                  [
-                    { text: 'Cancelar', style: 'cancel' },
-                    {
-                      text: 'Eliminar',
-                      style: 'destructive',
-                      onPress: () =>
-                        deleteMutation.mutate(undefined, {
-                          onError: () =>
-                            Alert.alert(
-                              'No se pudo eliminar',
-                              'Intenta nuevamente.',
-                            ),
-                        }),
-                    },
-                  ],
-                )
+                  t('groups.expense.deleteErrorTitle'),
+                  t('groups.expense.tryAgain'),
+                ),
+            }),
+        },
+      ],
+    );
+  };
+  return (
+    <ReceiptScreen
+      title={t('groups.detail.expenseDetailTitle')}
+      onBack={() => router.replace(`/groups/${id}` as never)}
+    >
+      <ScrollView contentContainerStyle={receiptStyles.scroll}>
+        {!expense && cachedExpense ? (
+          <View style={receiptStyles.card}>
+            <ReceiptHero
+              icon={<Text style={styles.emoji}>🧾</Text>}
+              iconBackground="#F0FDFA"
+              description={cachedExpense.description}
+              amount={formatCurrency(
+                cachedExpense.currency,
+                cachedExpense.amount,
+                locale,
+              )}
+              date=""
+              payer=""
+            />
+            <Text style={styles.offline}>
+              {t('groups.expense.offlineExpenseCopy')}
+            </Text>
+          </View>
+        ) : !expense ? (
+          <Spinner color={colors.primary} />
+        ) : (
+          <View style={receiptStyles.card}>
+            <ExpenseReceipt expense={expense} members={members} />
+            <ReceiptActions
+              deleteLabel={
+                expense.isSettlement
+                  ? t('groups.detail.deleteSettlementTitle')
+                  : t('groups.expense.deleteExpenseTitle')
               }
-            >
-              <Text style={styles.delete}>Eliminar gasto</Text>
-            </Button>
-          </Card>
+              onDelete={confirmDelete}
+              editLabel={t('groups.expense.quickEdit')}
+              onEdit={openQuickEdit}
+              primaryLabel={
+                expense.isSettlement
+                  ? t('groups.detail.editSettlement')
+                  : t('groups.detail.editExpense')
+              }
+              primaryDisabled={deleteMutation.isPending}
+              onPrimary={() =>
+                expense.isSettlement
+                  ? router.push(
+                      `/groups/${id}/settle?settlementExpenseId=${expenseId}` as never,
+                    )
+                  : editFull()
+              }
+            />
+          </View>
         )}
       </ScrollView>
-      <Drawer open={editOpen} onOpenChange={setEditOpen}>
-        <DrawerContent>
-          <DrawerHeader>
-            <DrawerTitle>Editar gasto</DrawerTitle>
-          </DrawerHeader>
-          <Label>Descripción</Label>
-          <Input value={description} onChangeText={setDescription} />
-          <Label>Monto</Label>
-          <Input
-            value={amount}
-            onChangeText={setAmount}
-            keyboardType="decimal-pad"
-          />
-          <Label>Moneda</Label>
-          {(['COP', 'EUR', 'USD', 'GBP', 'MXN', 'BRL'] as const).map(
-            (option) => (
-              <Button
-                key={option}
-                variant={currency === option ? 'default' : 'outline'}
-                onPress={() => setCurrency(option)}
-              >
-                <Text
-                  style={
-                    currency === option ? styles.buttonText : styles.outline
-                  }
-                >
-                  {option}
-                </Text>
-              </Button>
-            ),
-          )}
-          <DrawerFooter>
-            <Button
-              disabled={updateMutation.isPending}
-              onPress={() =>
-                updateMutation.mutate(undefined, {
-                  onError: () =>
-                    Alert.alert('No se pudo actualizar', 'Intenta nuevamente.'),
-                })
-              }
-            >
-              <Text style={styles.buttonText}>
-                {updateMutation.isPending ? 'Guardando...' : 'Guardar cambios'}
-              </Text>
-            </Button>
-          </DrawerFooter>
-        </DrawerContent>
-      </Drawer>
-    </Screen>
+      <QuickEditDrawer
+        open={editOpen}
+        onOpenChange={setEditOpen}
+        description={description}
+        onDescriptionChange={setDescription}
+        amount={amount}
+        onAmountChange={setAmount}
+        currency={currency}
+        onCurrencyChange={setCurrency}
+        pending={updateMutation.isPending}
+        onEditFull={editFull}
+        onSave={() =>
+          updateMutation.mutate(undefined, {
+            onError: () =>
+              Alert.alert(
+                t('groups.expense.updateErrorTitle'),
+                t('groups.expense.tryAgain'),
+              ),
+          })
+        }
+      />
+    </ReceiptScreen>
   );
 }
+
 const styles = StyleSheet.create({
-  content: { paddingBottom: 152 },
-  card: { gap: 12, margin: 16, padding: 20 },
-  detailsCard: { gap: 8, padding: 12 },
-  title: { color: '#0F172A', fontSize: 22, fontWeight: '600' },
-  subtitle: { color: '#0F172A', fontSize: 16, fontWeight: '600' },
-  amount: { color: '#DE034D', fontSize: 28, fontWeight: '600' },
-  copy: { color: '#64748B', fontSize: 14 },
-  category: {
-    alignSelf: 'center',
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-  },
-  categoryText: { fontSize: 12, fontWeight: '600' },
-  memberRow: { alignItems: 'center', flexDirection: 'row', gap: 10 },
-  memberAmount: {
-    color: '#0F172A',
+  emoji: { fontSize: 24 },
+  offline: {
+    color: colors.muted,
     fontSize: 14,
-    fontWeight: '600',
-    marginLeft: 'auto',
+    lineHeight: 20,
+    paddingBottom: 24,
+    paddingHorizontal: 20,
+    textAlign: 'center',
   },
-  delete: { color: '#B91C1C', fontSize: 14, fontWeight: '600' },
-  buttonText: { color: '#FFFFFF', fontSize: 14, fontWeight: '600' },
-  outline: { color: '#0F172A', fontSize: 14, fontWeight: '600' },
-  attachment: { borderRadius: 12, height: 180, width: '100%' },
 });

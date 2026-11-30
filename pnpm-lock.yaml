@@ -170,9 +170,6 @@ catalogs:
     '@types/bun':
       specifier: latest
       version: 1.4.4
-    '@types/node':
-      specifier: ^24.13.3
-      version: 24.13.3
     bun-types:
       specifier: latest
       version: 1.4.4
@@ -196,9 +193,6 @@ importers:
       '@types/bun':
         specifier: 'catalog:'
         version: 1.4.4
-      '@types/node':
-        specifier: 'catalog:'
-        version: 24.13.3
       bun:
         specifier: runtime:^1.4
         version: runtime:1.4.4

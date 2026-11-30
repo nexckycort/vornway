@@ -1,0 +1,15 @@
+{
+  "continueWithGoogle": "Continue with Google",
+  "redirecting": "Redirecting...",
+  "googleError": "Could not sign in with Google. Please try again.",
+  "slideProgress": "Slide {current} of {total}",
+  "goToSlide": "Go to slide {slide}",
+  "onboarding": {
+    "travelTitle": "Organize your trip without stress",
+    "travelDescription": "From the itinerary to expenses, keep your whole trip in one place so you can focus on enjoying it.",
+    "expensesTitle": "Expenses in different currencies",
+    "expensesDescription": "Add expenses, split them however you want, and forget complex calculations, even while traveling across countries.",
+    "goalsTitle": "Make your goals happen",
+    "goalsDescription": "Create savings goals, track progress, and arrive ready for your next destination."
+  }
+}

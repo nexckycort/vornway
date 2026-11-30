@@ -9,8 +9,8 @@ import {
   useState,
 } from 'react';
 import { Platform } from 'react-native';
-import en from '@/messages/en.json';
-import es from '@/messages/es.json';
+import { en } from '@/messages/en';
+import { es } from '@/messages/es';
 
 export const languages = {
   es: 'Español',

@@ -1,0 +1,13 @@
+{
+  "title": "Notificaciones",
+  "loading": "Cargando…",
+  "loadFailed": "No se pudieron cargar las notificaciones",
+  "emptyTitle": "Aún no tienes notificaciones",
+  "emptyCopy": "Empieza por crear tu primera aventura y te notificaremos todo lo nuevo",
+  "inviteAlt": "Invitación",
+  "minutesAgo": "Hace {count}m",
+  "hoursAgo": "Hace {count}h",
+  "today": "Hoy",
+  "thisMonth": "Este mes",
+  "oneMonthAgo": "Hace 1 mes"
+}

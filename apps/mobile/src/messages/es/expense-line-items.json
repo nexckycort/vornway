@@ -1,0 +1,14 @@
+{
+  "title": "Desglose por persona",
+  "drawerTitle": "Gastos de {name}",
+  "drawerDescription": "Agrega cada consumo y calcularemos el total de esta persona.",
+  "itemCount": "{count} gastos",
+  "addItem": "Agregar gasto",
+  "itemPlaceholder": "Concepto",
+  "amountPlaceholder": "Valor",
+  "removeItem": "Eliminar ítem",
+  "sharedItem": "Gasto compartido",
+  "total": "Total",
+  "done": "Listo",
+  "validation": "Completa el concepto y valor de cada gasto individual."
+}

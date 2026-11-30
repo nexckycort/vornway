@@ -1,0 +1,19 @@
+{
+  "title": "Invite",
+  "acceptFailed": "Could not accept the invitation",
+  "loadFailed": "Could not load the invitation",
+  "welcome": "Welcome to {group}!",
+  "existingTitle": "Are you already in this space?",
+  "existingCopy": "We found previously created participants that could be you.",
+  "unassignedEmail": "No email assigned",
+  "itsMe": "It's me",
+  "linkAccount": "Link account",
+  "linking": "Linking...",
+  "or": "or",
+  "continueNew": "Continue as a new participant",
+  "continuing": "Continuing...",
+  "newParticipantTitle": "Continue as a new participant",
+  "newParticipantCopy": "There is no previous record for your account. You can create your access now.",
+  "alreadyMember": "You are already a member",
+  "goToSpace": "Go to space"
+}

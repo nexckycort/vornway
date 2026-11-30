@@ -1,0 +1,43 @@
+{
+  "mobilePageLayout": {
+    "backAria": "Atrás"
+  },
+  "network": {
+    "offline": "Sin conexión"
+  },
+  "native": {
+    "pullToRefresh": "Desliza para actualizar",
+    "refreshing": "Actualizando",
+    "syncingChanges": "Sincronizando {count} cambios pendientes",
+    "installTitle": "Usa Vornway como una app",
+    "installCopy": "Instálala para acceder más rápido y usarla a pantalla completa.",
+    "installAction": "Instalar",
+    "dismissInstall": "Cerrar sugerencia de instalación"
+  },
+  "fullscreenLoader": {
+    "title": "Cargando aplicación",
+    "copy": "Estamos preparando tu sesión."
+  },
+  "updateBanner": {
+    "update": "Actualizar app",
+    "updating": "Actualizando..."
+  },
+  "logo": {
+    "alt": "Logo de Vornway"
+  },
+  "dialog": {
+    "close": "Cerrar"
+  },
+  "sheet": {
+    "close": "Cerrar"
+  },
+  "carousel": {
+    "carouselRole": "carrusel",
+    "slideRole": "diapositiva",
+    "previousSlide": "Diapositiva anterior",
+    "nextSlide": "Diapositiva siguiente"
+  },
+  "spinner": {
+    "loading": "Cargando"
+  }
+}

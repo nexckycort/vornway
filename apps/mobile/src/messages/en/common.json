@@ -1,0 +1,40 @@
+{
+  "back": "Back",
+  "cancel": "Cancel",
+  "close": "Close",
+  "continue": "Continue",
+  "createGroup": "Create space",
+  "createGoal": "Create goal",
+  "delete": "Delete",
+  "deleting": "Deleting...",
+  "disable": "Disable",
+  "enable": "Enable",
+  "install": "Install",
+  "loading": "Loading...",
+  "manual": "Manual",
+  "ok": "OK",
+  "retry": "Retry",
+  "saveChanges": "Save changes",
+  "saving": "Saving...",
+  "updateApp": "Update app",
+  "updating": "Updating...",
+  "viewAll": "View all",
+  "yesDisable": "Yes, disable",
+  "user": {
+    "you": "You"
+  },
+  "currency": {
+    "cop": "COP",
+    "usd": "USD",
+    "eur": "EUR",
+    "gbp": "GBP",
+    "mxn": "MXN",
+    "brl": "BRL",
+    "copFull": "Colombian peso",
+    "usdFull": "US dollar",
+    "eurFull": "Euro",
+    "gbpFull": "British pound",
+    "mxnFull": "Mexican peso",
+    "brlFull": "Brazilian real"
+  }
+}

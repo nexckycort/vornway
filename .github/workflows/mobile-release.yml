@@ -1,0 +1,180 @@
+name: Mobile release
+
+# The mobile/vM.N.O tags are the only record of the version: builds bump N, OTAs bump O.
+on:
+  push:
+    branches: [main]
+    paths:
+      - apps/mobile/**
+      - packages/api-client/**
+      - packages/contracts/**
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - .github/workflows/mobile-release.yml
+      - .github/workflows/mobile-build.yml
+  workflow_run:
+    workflows: [Mobile build]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'auto: OTA or build by fingerprint (also retries a failed run) · build: force a Play build · update: force an OTA'
+        required: true
+        type: choice
+        default: auto
+        options: [auto, build, update]
+
+permissions:
+  contents: read
+
+# Serialized so releases take their numbers in merge order; a burst of merges collapses into one run.
+concurrency:
+  group: mobile-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Release (${{ inputs.mode || 'auto' }})
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      actions: write
+      contents: write
+    defaults:
+      run:
+        shell: bash
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      # Before checkout, so the root package.json's devEngines can't reject the eas-cli install.
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Setup EAS
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: 27.5.0
+          token: ${{ secrets.EXPO_TOKEN }}
+          packager: bun
+
+      # Tags give the next version, and eas-cli archives the project with a local clone.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: pnpm/setup@v3
+        with:
+          cache: true
+          install: false
+
+      - name: Install dependencies
+        working-directory: .
+        run: pnpm install --frozen-lockfile --filter '@vornway/mobile...'
+
+      - id: version
+        name: Read the last release
+        run: |
+          # The major lives in app.config.ts because fingerprint.config.js hashes it.
+          major=$(sed -nE "s/^  version: '([0-9]+)\.[0-9]+\.[0-9]+',$/\1/p" app.config.ts)
+          [ -n "$major" ] || { echo "::error::Could not read the major version from app.config.ts"; exit 1; }
+          last=$(git tag --list "mobile/v$major.*" --sort=-v:refname | head -n 1)
+          if [ -z "$last" ]; then
+            echo "build=$major.0.0" >> "$GITHUB_OUTPUT"
+            echo "Last release: none for major $major, the first build is $major.0.0" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          IFS=. read -r _ native ota <<< "${last#mobile/v}"
+          {
+            echo "tag=$last"
+            echo "update=$major.$native.$((ota + 1))"
+            echo "build=$major.$((native + 1)).0"
+          } >> "$GITHUB_OUTPUT"
+          echo "Last release: $last" >> "$GITHUB_STEP_SUMMARY"
+
+      - id: decide
+        name: Decide OTA or build
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ inputs.mode || 'auto' }}
+          LAST_TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          decide() {
+            echo "kind=$1" >> "$GITHUB_OUTPUT"
+            echo "- $1: $2" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          }
+          if [ "$GITHUB_EVENT_NAME" = workflow_run ] && [ -n "$LAST_TAG" ] && [ "$(git rev-list -n 1 "$LAST_TAG")" = "$GITHUB_SHA" ]; then
+            decide skip "$LAST_TAG already ships ${GITHUB_SHA:0:7}"
+          fi
+          active=$(gh run list --workflow mobile-build.yml --limit 20 --json status --jq 'map(select(.status != "completed")) | length')
+          if [ "$active" -gt 0 ]; then
+            decide skip "a Play build is running; when it ends, it re-runs this workflow"
+          fi
+          if [ -z "$LAST_TAG" ]; then
+            decide build "no release yet"
+          fi
+          if [ "$MODE" != auto ]; then
+            decide "$MODE" "forced by workflow_dispatch"
+          fi
+          # --environment prints the loaded variables before the JSON.
+          eas fingerprint:generate --platform android --environment production --json --non-interactive | sed -n '/^{/,$p' > "$RUNNER_TEMP/fingerprint.json"
+          # A config that throws or a failed autolinking is dropped from the hash instead of failing it.
+          jq -e 'any(.sources[]; .id == "expoConfig")' "$RUNNER_TEMP/fingerprint.json" > /dev/null \
+            || { echo "::error::The fingerprint is missing expoConfig: app.config.ts or fingerprint.config.js failed to load"; exit 1; }
+          jq -e 'any(.sources[]; (.reasons // []) | index("expoAutolinkingAndroid"))' "$RUNNER_TEMP/fingerprint.json" > /dev/null \
+            || { echo "::error::The fingerprint hashes no Expo native modules: autolinking failed"; exit 1; }
+          hash=$(jq -r .hash "$RUNNER_TEMP/fingerprint.json")
+          statuses=$(eas build:list --platform android --build-profile production --fingerprint-hash "$hash" --limit 50 --json --non-interactive | jq -r 'map(.status) | join(" ")')
+          case " $statuses " in
+            *" FINISHED "*) decide update "a build has fingerprint ${hash:0:12}" ;;
+            *" NEW "* | *" IN_QUEUE "* | *" IN_PROGRESS "*) decide skip "the build for fingerprint ${hash:0:12} is still running" ;;
+            *" ERRORED "* | *" CANCELED "*)
+              echo "::error::The build for fingerprint ${hash:0:12} failed. Retry it with: gh workflow run mobile-release.yml --ref main -f mode=build"
+              exit 1
+              ;;
+            *) decide build "no build has fingerprint ${hash:0:12}" ;;
+          esac
+
+      - name: Publish the OTA update
+        if: steps.decide.outputs.kind == 'update'
+        env:
+          MOBILE_VERSION: ${{ steps.version.outputs.update }}
+        run: eas update --channel production --environment production --platform android --message "mobile/v$MOBILE_VERSION" --non-interactive
+
+      - name: Tag the OTA update
+        if: steps.decide.outputs.kind == 'update'
+        uses: actions/github-script@v8
+        env:
+          TAG: mobile/v${{ steps.version.outputs.update }}
+        with:
+          script: |
+            await github.rest.git.createRef({ ...context.repo, ref: `refs/tags/${process.env.TAG}`, sha: context.sha })
+            await core.summary.addRaw(`- ${process.env.TAG} published as an OTA\n`).write()
+
+      # EAS builders see only the profile's env, so the version travels in eas.json.
+      - id: build
+        name: Start the Play build
+        if: steps.decide.outputs.kind == 'build'
+        env:
+          MOBILE_VERSION: ${{ steps.version.outputs.build }}
+        run: |
+          jq --arg version "$MOBILE_VERSION" '.build.production.env += { MOBILE_VERSION: $version }' eas.json > "$RUNNER_TEMP/eas.json"
+          mv "$RUNNER_TEMP/eas.json" eas.json
+          id=$(eas build --platform android --profile production --no-wait --json --non-interactive | jq -r '.[0].id')
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          echo "- building mobile/v$MOBILE_VERSION (EAS build $id)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Hand the build to Mobile build
+        if: steps.decide.outputs.kind == 'build'
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.build }}
+          BUILD_ID: ${{ steps.build.outputs.id }}
+        run: gh workflow run mobile-build.yml --ref main -f version="$VERSION" -f sha="$GITHUB_SHA" -f build-id="$BUILD_ID"

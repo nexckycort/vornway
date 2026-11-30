@@ -44,7 +44,9 @@ const variant = VARIANT_CONFIG[APP_VARIANT];
 
 const extra = {
   appVariant: APP_VARIANT,
-  apiUrl: repoEnv.EXPO_PUBLIC_API_URL,
+  apiUrl:
+    repoEnv.EXPO_PUBLIC_API_URL ??
+    (APP_VARIANT === 'production' ? 'https://api.vornway.com' : undefined),
   eas: {
     projectId: EAS_PROJECT_ID,
   },
@@ -105,4 +107,8 @@ const config: ExpoConfig = {
   },
 };
 
-export default config;
+// Release CI sets the full version from the mobile/v* tags; fingerprint.config.js reads the major from the literal.
+export default {
+  ...config,
+  version: repoEnv.MOBILE_VERSION ?? config.version,
+} satisfies ExpoConfig;

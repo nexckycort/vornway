@@ -5,13 +5,14 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/ui/button';
+import { PageHeader } from '@/components/ui/page-header';
 import { Text } from '@/components/ui/text';
 import { api } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { colors, radii, shadows } from '@/theme';
 import { CreateDebtDrawer } from './components/create-debt-drawer';
 import { DebtListItem } from './components/debt-list-item';
-import { DebtHeader, DebtPage } from './components/debt-page';
+import { DebtPage } from './components/debt-page';
 import { debtPalette } from './components/styles';
 import { formatDebtAmount } from './format';
 
@@ -46,7 +47,7 @@ export default function DebtsScreen() {
   const openDebt = (id: string) => router.push(`/debts/${id}` as never);
   return (
     <DebtPage>
-      <DebtHeader
+      <PageHeader
         title={t('debts.title')}
         onBack={() =>
           router.canGoBack()

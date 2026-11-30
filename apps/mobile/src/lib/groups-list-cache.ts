@@ -18,7 +18,7 @@ export type CachedGroup = {
   hasExpenses?: boolean;
 };
 
-const STORAGE_KEY = 'vornway:cache:groups-list';
+const STORAGE_KEY = 'vornway.cache.groups-list';
 
 export async function readCachedGroups(): Promise<CachedGroup[]> {
   try {

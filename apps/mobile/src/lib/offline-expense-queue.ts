@@ -11,7 +11,7 @@ export type PendingExpense = {
   createdAt: string;
 };
 
-const STORAGE_KEY = 'vornway:offline:pending-expenses';
+const STORAGE_KEY = 'vornway.offline.pending-expenses';
 
 async function readQueue(): Promise<PendingExpense[]> {
   const value = await SecureStore.getItemAsync(STORAGE_KEY);

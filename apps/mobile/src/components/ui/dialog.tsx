@@ -15,6 +15,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { Text } from '@/components/ui/text';
+import { colors } from '@/theme';
 
 type NativeViewProps = Omit<ViewProps, 'style'> & {
   style?: StyleProp<ViewStyle>;
@@ -86,11 +87,13 @@ function DialogContent({
       onRequestClose={() => setOpen(false)}
     >
       <Pressable style={styles.backdrop} onPress={() => setOpen(false)}>
-        <View style={[styles.content, style] as never} {...props}>
-          <Pressable onPress={(event) => event.stopPropagation()}>
-            {children}
-          </Pressable>
-        </View>
+        <Pressable
+          onPress={(event) => event.stopPropagation()}
+          style={[styles.content, style] as never}
+          {...props}
+        >
+          {children}
+        </Pressable>
       </Pressable>
     </Modal>
   );
@@ -112,28 +115,28 @@ function DialogDescription({ style, ...props }: ComponentProps<typeof Text>) {
 const styles = StyleSheet.create({
   backdrop: {
     alignItems: 'center',
-    backgroundColor: 'rgba(0,0,0,0.55)',
+    backgroundColor: 'rgba(0,0,0,0.8)',
     flex: 1,
     justifyContent: 'center',
     padding: 24,
   },
   content: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    maxWidth: 520,
-    padding: 20,
+    backgroundColor: colors.card,
+    borderRadius: 26,
+    gap: 24,
+    maxWidth: 448,
+    padding: 24,
     width: '100%',
   },
-  header: { gap: 6, marginBottom: 16 },
+  header: { gap: 8 },
   footer: {
     alignItems: 'center',
     flexDirection: 'row',
     gap: 8,
     justifyContent: 'flex-end',
-    marginTop: 20,
   },
-  title: { color: '#17212B', fontSize: 18, fontWeight: '700' },
-  description: { color: '#68737D', fontSize: 14 },
+  title: { color: colors.foreground, fontSize: 16, fontWeight: '500' },
+  description: { color: colors.muted, fontSize: 14, lineHeight: 20 },
 });
 
 export {

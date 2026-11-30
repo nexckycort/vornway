@@ -1,11 +1,7 @@
-import { ChevronLeftIcon } from '@hugeicons/core-free-icons';
-import { HugeiconsIcon } from '@hugeicons/react-native';
 import type { PropsWithChildren } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Button } from '@/components/ui/button';
-import { Text } from '@/components/ui/text';
-import { useI18n } from '@/lib/i18n';
+import { PageHeader } from '@/components/ui/page-header';
 import { colors } from '@/theme';
 
 export function PageLayout({
@@ -13,24 +9,9 @@ export function PageLayout({
   onBack,
   children,
 }: PropsWithChildren<{ title: string; onBack: () => void }>) {
-  const { t } = useI18n();
-
   return (
     <SafeAreaView style={styles.screen}>
-      <View style={styles.header}>
-        <Button
-          accessibilityLabel={t('common.back')}
-          onPress={onBack}
-          size="icon"
-          variant="outline"
-        >
-          <HugeiconsIcon icon={ChevronLeftIcon} size={24} color="#1F2937" />
-        </Button>
-        <Text numberOfLines={1} style={styles.title}>
-          {title}
-        </Text>
-        <View style={styles.spacer} />
-      </View>
+      <PageHeader title={title} onBack={onBack} />
       {children}
     </SafeAreaView>
   );
@@ -64,20 +45,4 @@ export const pageStyles = StyleSheet.create({
 
 const styles = StyleSheet.create({
   screen: { backgroundColor: colors.card, flex: 1 },
-  header: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingBottom: 16,
-    paddingHorizontal: 16,
-    paddingTop: 16,
-  },
-  title: {
-    color: '#111827',
-    flexShrink: 1,
-    fontSize: 16,
-    fontWeight: '500',
-    paddingHorizontal: 8,
-  },
-  spacer: { height: 44, width: 44 },
 });

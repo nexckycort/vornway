@@ -4,12 +4,13 @@ import { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { PageHeader } from '@/components/ui/page-header';
 import { Spinner } from '@/components/ui/spinner';
 import { Text } from '@/components/ui/text';
 import { api, withErrorMessage } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { colors, radii } from '@/theme';
-import { DebtHeader, DebtPage } from '../components/debt-page';
+import { DebtPage } from '../components/debt-page';
 import { debtPalette } from '../components/styles';
 import { UserSuggestions } from '../components/user-suggestions';
 import { today } from '../format';
@@ -100,7 +101,7 @@ export default function DebtCreateScreen() {
     );
   return (
     <DebtPage>
-      <DebtHeader
+      <PageHeader
         title={t('debts.newTitle')}
         onBack={() => router.replace('/debts' as never)}
       />

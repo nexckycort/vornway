@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Pressable, type PressableProps, StyleSheet, View } from 'react-native';
+import { colors } from '@/theme';
 
 type SwitchProps = Omit<PressableProps, 'onPress' | 'style'> & {
   value?: boolean;
@@ -56,7 +57,7 @@ const styles = StyleSheet.create({
     padding: 2,
     width: 42,
   },
-  checked: { backgroundColor: '#1479F8' },
+  checked: { backgroundColor: colors.primary },
   thumb: {
     backgroundColor: '#FFFFFF',
     borderRadius: 999,

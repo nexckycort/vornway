@@ -4,13 +4,13 @@ import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '@/components/ui/button';
+import { PageHeader } from '@/components/ui/page-header';
 import { Spinner } from '@/components/ui/spinner';
 import { Text } from '@/components/ui/text';
 import { api } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { toDayBoundary } from '@/modules/groups/date-boundary';
 import { colors } from '@/theme';
-import { PageHeader } from '../components/page-header';
 import {
   type DateFilterMode,
   ReportFilters,
@@ -203,7 +203,6 @@ export default function GroupCategoryReportScreen() {
     <SafeAreaView style={styles.screen}>
       <PageHeader
         title={t('groups.reports.categoryDetailTitle')}
-        backLabel={t('common.back')}
         onBack={() => router.replace(`/groups/${id}/reports` as never)}
       />
       <ScrollView contentContainerStyle={styles.content}>

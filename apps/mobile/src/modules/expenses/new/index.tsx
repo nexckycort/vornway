@@ -12,11 +12,12 @@ import {
   View,
 } from 'react-native';
 import { Checkbox } from '@/components/ui/checkbox';
+import { PageHeader } from '@/components/ui/page-header';
 import { Text } from '@/components/ui/text';
 import { useI18n } from '@/lib/i18n';
 import { colors, fonts, radii } from '@/theme';
 import { GradientFill } from '../components/gradient';
-import { PageHeader, PageScreen, SubmitBar } from '../components/page';
+import { PageScreen, SubmitBar } from '../components/page';
 import { initials } from '../components/participant-avatar';
 import { useExpenseEntryData } from '../hooks/use-expense-entry-data';
 

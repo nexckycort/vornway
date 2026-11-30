@@ -1,7 +1,7 @@
 import * as SecureStore from 'expo-secure-store';
 import type { HomeData } from '@/modules/home/home.types';
 
-const STORAGE_KEY = 'vornway:cache:home-summary';
+const STORAGE_KEY = 'vornway.cache.home-summary';
 
 export async function readCachedHomeData(): Promise<HomeData | null> {
   try {

@@ -15,7 +15,7 @@ export type PendingGroup = {
   createdAt: string;
 };
 
-const STORAGE_KEY = 'vornway:offline:pending-groups';
+const STORAGE_KEY = 'vornway.offline.pending-groups';
 
 async function readQueue(): Promise<PendingGroup[]> {
   const value = await SecureStore.getItemAsync(STORAGE_KEY);

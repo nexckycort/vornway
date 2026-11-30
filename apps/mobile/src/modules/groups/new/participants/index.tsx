@@ -21,13 +21,13 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { PageHeader } from '@/components/ui/page-header';
 import { Spinner } from '@/components/ui/spinner';
 import { Text } from '@/components/ui/text';
 import { api } from '@/lib/api';
 import { authClient } from '@/lib/auth-client';
 import { useI18n } from '@/lib/i18n';
 import { enqueueGroup, syncPendingGroups } from '@/lib/offline-group-queue';
-import { PageHeader } from '@/modules/groups/[id]/reports/components/page-header';
 import { colors } from '@/theme';
 import { useUsernameRequirement } from '../../../username/use-username-requirement';
 import {
@@ -259,7 +259,6 @@ export default function GroupCreateParticipantsScreen() {
     <SafeAreaView style={styles.screen}>
       <PageHeader
         title={t('groups.participants.title')}
-        backLabel={t('common.back')}
         onBack={() =>
           router.replace({
             pathname: '/groups/new',

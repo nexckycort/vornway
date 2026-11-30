@@ -1,17 +1,31 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet } from 'react-native';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Screen, ScreenHeader } from '@/components/ui/screen';
 import { Spinner } from '@/components/ui/spinner';
 import { Text } from '@/components/ui/text';
 import { api } from '@/lib/api';
 import { authClient } from '@/lib/auth-client';
+import { useI18n } from '@/lib/i18n';
+import { colors } from '@/theme';
 import { useUsernameRequirement } from '../../username/use-username-requirement';
+import { AmountHeader, CurrencyDrawer } from '../components/currency';
+import { SplitMethodDrawer } from '../components/options-drawer';
+import {
+  Notice,
+  PageHeader,
+  PageScreen,
+  SubmitBar,
+  SubmitButton,
+} from '../components/page';
+import {
+  FriendResults,
+  FriendSearchField,
+  GroupNameField,
+  QuickSplitDetails,
+  QuickSplitParticipants,
+} from './sections';
 import {
   type Currency,
   createQuickSplitExpense,
@@ -33,12 +47,13 @@ export default function ExpenseCreateScreen() {
   }>();
   const router = useRouter();
   const queryClient = useQueryClient();
+  const { t } = useI18n();
   const { data: session } = authClient.useSession();
   const { ensureUsername, usernameDialog } = useUsernameRequirement();
   const ownerName =
     (
       session as { user?: { name?: string | null } } | null
-    )?.user?.name?.trim() || 'Tú';
+    )?.user?.name?.trim() || t('quickSplit.you');
   const currentUserId = (session as { user?: { id?: string | null } } | null)
     ?.user?.id;
   const isEditMode = Boolean(params.quickSplitId && params.expenseId);
@@ -59,6 +74,7 @@ export default function ExpenseCreateScreen() {
   const [debouncedFriendSearch, setDebouncedFriendSearch] = useState('');
   const [category, setCategory] = useState('');
   const [sharedItems, setSharedItems] = useState<SharedItem[]>([]);
+  const [drawer, setDrawer] = useState<'currency' | 'split' | null>(null);
   const expenseQuery = useQuery({
     ...api.quickSplits.expenseDetail.queryOptions({
       params: {
@@ -203,18 +219,32 @@ export default function ExpenseCreateScreen() {
     mutation.mutate(undefined, {
       onError: () =>
         Alert.alert(
-          'No se pudo crear',
-          'Completa los datos e intenta nuevamente.',
+          t('quickSplit.createError'),
+          t('groups.expense.saveErrorDescription'),
         ),
     });
   }
 
+  function addFriend(friend: ParticipantData) {
+    const currentNames = namesFromInput(participants);
+    if (!currentNames.includes(friend.name)) {
+      setParticipants([...currentNames, friend.name].join(', '));
+      setParticipantData((current) => [...current, friend]);
+    }
+    setFriendSearch('');
+  }
+
+  function removeFriend(name: string) {
+    setParticipants(friendNames.filter((item) => item !== name).join(', '));
+    setParticipantData((current) =>
+      current.filter((item) => item.name !== name),
+    );
+  }
+
   return (
-    <Screen>
-      <ScreenHeader
-        title={
-          isEditMode ? 'Editar gasto compartido' : 'Nuevo gasto compartido'
-        }
+    <PageScreen>
+      <PageHeader
+        title={isEditMode ? t('quickSplit.editExpense') : t('quickSplit.title')}
         onBack={() =>
           router.replace(
             (params.from === 'friends'
@@ -223,253 +253,125 @@ export default function ExpenseCreateScreen() {
           )
         }
       />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+      >
         {isEditMode && expenseQuery.isLoading ? (
-          <Card style={styles.card}>
-            <Spinner color="#DE034D" />
-          </Card>
+          <Spinner color={colors.primary} />
         ) : null}
         {isEditMode && expenseQuery.isError ? (
-          <Card style={styles.card}>
-            <Text style={styles.errorText}>No se pudo cargar el gasto.</Text>
+          <View style={styles.errorBlock}>
+            <Notice tone="error">{t('groups.expense.loadExpenseError')}</Notice>
             <Button onPress={() => void expenseQuery.refetch()}>
-              <Text style={styles.buttonText}>Reintentar</Text>
+              <Text style={styles.buttonText}>{t('common.retry')}</Text>
             </Button>
-          </Card>
+          </View>
         ) : null}
-        <Card style={styles.card}>
-          <Label>Nombre del grupo (opcional)</Label>
-          <Input
-            editable={!isEditMode}
-            value={groupName}
-            onChangeText={setGroupName}
-            placeholder="Cena con amigos"
-          />
-          <Label>Participantes</Label>
-          <Input
-            editable={!isEditMode}
-            value={participants}
-            onChangeText={setParticipants}
-            placeholder="Ana, Carlos, Luisa"
-          />
-          <Text style={styles.hint}>Sepáralos con comas.</Text>
-          <Input
-            editable={!isEditMode}
-            value={friendSearch}
-            onChangeText={setFriendSearch}
-            placeholder="Buscar usuario para agregar"
-            autoCapitalize="none"
-          />
-          {usersQuery.data?.data.map((user) => (
-            <Button
-              key={user.id}
-              variant="outline"
-              disabled={user.id === currentUserId}
-              onPress={() => {
-                if (user.id === currentUserId) return;
-                const currentNames = namesFromInput(participants);
-                if (!currentNames.includes(user.name)) {
-                  setParticipants([...currentNames, user.name].join(', '));
-                  setParticipantData((current) => [
-                    ...current,
-                    { name: user.name, userId: user.id },
-                  ]);
-                }
-                setFriendSearch('');
-              }}
-            >
-              <Text style={styles.outlineText}>
-                {user.name}
-                {user.username ? ` @${user.username}` : ''}
-                {user.id === currentUserId ? ' · Tú' : ''}
-              </Text>
-            </Button>
-          ))}
-          <Label>Descripción del gasto</Label>
-          <Input
-            value={description}
-            onChangeText={setDescription}
-            placeholder="Cena"
-          />
-          <Label>Monto</Label>
-          <Input
-            value={amount}
-            onChangeText={setAmount}
-            keyboardType="decimal-pad"
-            placeholder="0"
-          />
-          <Label>Categoría</Label>
-          <Input
-            value={category}
-            onChangeText={setCategory}
-            placeholder="Comida, transporte..."
-          />
-          <Label>Moneda</Label>
-          {(['COP', 'USD', 'EUR'] as const).map((option) => (
-            <Button
-              key={option}
-              variant={currency === option ? 'default' : 'outline'}
-              onPress={() => setCurrency(option)}
-            >
-              <Text
-                style={
-                  currency === option ? styles.buttonText : styles.outlineText
-                }
-              >
-                {option}
-              </Text>
-            </Button>
-          ))}
-          <Label>Quién pagó</Label>
-          {splitParticipants.map((participant, index) => (
-            <Button
-              key={`payer-${participant}`}
-              variant={payerIndex === String(index) ? 'default' : 'outline'}
-              onPress={() => setPayerIndex(String(index))}
-            >
-              <Text
-                style={
-                  payerIndex === String(index)
-                    ? styles.buttonText
-                    : styles.outlineText
-                }
-              >
-                {participant}
-              </Text>
-            </Button>
-          ))}
-          <Label>Método de reparto</Label>
-          {(['equal', 'percentage', 'exact'] as const).map((method) => (
-            <Button
-              key={method}
-              variant={splitMethod === method ? 'default' : 'outline'}
-              onPress={() => setSplitMethod(method)}
-            >
-              <Text
-                style={
-                  splitMethod === method
-                    ? styles.buttonText
-                    : styles.outlineText
-                }
-              >
-                {method === 'equal'
-                  ? 'Partes iguales'
-                  : method === 'percentage'
-                    ? 'Porcentaje'
-                    : 'Montos exactos'}
-              </Text>
-            </Button>
-          ))}
-          {splitMethod !== 'equal'
-            ? splitParticipants.map((participant, index) => (
-                <Input
-                  key={`share-${participant}`}
-                  value={shareValues[String(index)] ?? ''}
-                  onChangeText={(value) =>
-                    setShareValues((current) => ({
-                      ...current,
-                      [String(index)]: value,
-                    }))
-                  }
-                  keyboardType="decimal-pad"
-                  placeholder={`${participant} ${splitMethod === 'percentage' ? '%' : 'monto'}`}
-                />
-              ))
-            : null}
-          {splitMethod !== 'equal' ? (
-            <Card style={styles.itemsCard}>
-              <Text style={styles.itemsTitle}>Ítems compartidos</Text>
-              <Text style={styles.hint}>
-                Detalla los conceptos incluidos en el gasto.
-              </Text>
-              {sharedItems.map((item, index) => (
-                <Card
-                  key={`${item.name}-${item.amount}`}
-                  style={styles.itemRow}
-                >
-                  <Input
-                    value={item.name}
-                    onChangeText={(value) =>
-                      setSharedItems((current) =>
-                        current.map((entry, itemIndex) =>
-                          itemIndex === index
-                            ? { ...entry, name: value }
-                            : entry,
-                        ),
-                      )
-                    }
-                    placeholder="Descripción del ítem"
-                  />
-                  <Input
-                    value={item.amount}
-                    onChangeText={(value) =>
-                      setSharedItems((current) =>
-                        current.map((entry, itemIndex) =>
-                          itemIndex === index
-                            ? { ...entry, amount: value }
-                            : entry,
-                        ),
-                      )
-                    }
-                    keyboardType="decimal-pad"
-                    placeholder="Monto"
-                  />
-                  <Button
-                    variant="outline"
-                    onPress={() =>
-                      setSharedItems((current) =>
-                        current.filter((_, itemIndex) => itemIndex !== index),
-                      )
-                    }
-                  >
-                    <Text style={styles.outlineText}>Eliminar ítem</Text>
-                  </Button>
-                </Card>
-              ))}
-              <Button
-                variant="outline"
-                onPress={() =>
-                  setSharedItems((current) => [
-                    ...current,
-                    { name: '', amount: '' },
-                  ])
-                }
-              >
-                <Text style={styles.outlineText}>＋ Agregar ítem</Text>
-              </Button>
-            </Card>
-          ) : null}
-          <Button
-            disabled={
-              mutation.isPending ||
-              (isEditMode && (expenseQuery.isLoading || !expenseQuery.data))
-            }
-            onPress={() => void submitExpense()}
+        <AmountHeader
+          eyebrow={isEditMode ? undefined : t('quickSplit.step')}
+          currency={currency}
+          amount={amount}
+          onAmountChange={setAmount}
+          onCurrencyPress={() => setDrawer('currency')}
+        />
+        <View style={styles.form}>
+          <QuickSplitDetails
+            description={description}
+            onDescriptionChange={setDescription}
+            category={category}
+            onCategoryChange={setCategory}
           >
-            {mutation.isPending ? (
-              <Spinner color="#FFFFFF" />
-            ) : (
-              <Text style={styles.buttonText}>
-                {isEditMode ? 'Guardar cambios' : 'Crear gasto'}
-              </Text>
+            {isEditMode ? null : (
+              <>
+                <GroupNameField value={groupName} onChangeText={setGroupName} />
+                <FriendSearchField
+                  value={friendSearch}
+                  onChangeText={setFriendSearch}
+                />
+              </>
             )}
-          </Button>
-        </Card>
+          </QuickSplitDetails>
+          {isEditMode ? null : (
+            <FriendResults
+              query={friendSearch}
+              results={usersQuery.data?.data ?? []}
+              currentUserId={currentUserId}
+              onAdd={addFriend}
+            />
+          )}
+          <QuickSplitParticipants
+            friendNames={friendNames}
+            onRemoveFriend={isEditMode ? undefined : removeFriend}
+            people={splitParticipants.map((name, index) => ({
+              name,
+              isCurrentUser: index === 0,
+            }))}
+            payerIndex={payerIndex}
+            onPayerChange={setPayerIndex}
+            splitMethod={splitMethod}
+            onMethodPress={() => setDrawer('split')}
+            currency={currency}
+            amount={amount}
+            shareValues={shareValues}
+            onShareValueChange={(index, value) =>
+              setShareValues((current) => ({ ...current, [index]: value }))
+            }
+            sharedItems={sharedItems}
+            onSharedItemsChange={setSharedItems}
+            editingIn={
+              isEditMode ? expenseQuery.data?.quickSplitName : undefined
+            }
+          />
+        </View>
       </ScrollView>
+      <SubmitBar>
+        <SubmitButton
+          disabled={
+            mutation.isPending ||
+            (isEditMode && (expenseQuery.isLoading || !expenseQuery.data))
+          }
+          label={
+            mutation.isPending
+              ? isEditMode
+                ? t('quickSplit.savePending')
+                : t('quickSplit.submitPending')
+              : isEditMode
+                ? t('quickSplit.save')
+                : t('quickSplit.submit')
+          }
+          onPress={() => void submitExpense()}
+        />
+      </SubmitBar>
+      <CurrencyDrawer
+        open={drawer === 'currency'}
+        onOpenChange={(open) => setDrawer(open ? 'currency' : null)}
+        options={CURRENCIES}
+        value={currency}
+        onChange={(value) => setCurrency(toCurrency(value))}
+      />
+      <SplitMethodDrawer
+        open={drawer === 'split'}
+        onOpenChange={(open) => setDrawer(open ? 'split' : null)}
+        value={splitMethod}
+        onChange={setSplitMethod}
+      />
       {usernameDialog}
-    </Screen>
+    </PageScreen>
   );
 }
+
+const CURRENCIES = ['COP', 'USD', 'EUR'] as const;
+
 const styles = StyleSheet.create({
-  content: { paddingBottom: 152 },
-  card: { gap: 12, margin: 16, padding: 18 },
-  hint: { color: '#64748B', fontSize: 12 },
-  buttonText: { color: '#FFFFFF', fontSize: 14, fontWeight: '600' },
-  outlineText: { color: '#0F172A', fontSize: 14, fontWeight: '600' },
-  errorText: { color: '#B91C1C', fontSize: 14, fontWeight: '600' },
-  itemsCard: { gap: 10, padding: 12, backgroundColor: '#F8FAFC' },
-  itemsTitle: { color: '#0F172A', fontSize: 14, fontWeight: '600' },
-  itemRow: { gap: 8, padding: 10, backgroundColor: '#FFFFFF' },
+  content: { paddingBottom: 32, paddingHorizontal: 16 },
+  form: { gap: 20, paddingHorizontal: 8 },
+  errorBlock: { gap: 12, marginBottom: 16 },
+  buttonText: {
+    color: colors.primaryForeground,
+    fontSize: 14,
+    fontWeight: '600',
+  },
 });
 
 function namesFromInput(value: string) {

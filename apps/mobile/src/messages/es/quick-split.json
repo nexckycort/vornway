@@ -80,5 +80,11 @@
   "validationDescription": "Agrega una descripción para el gasto.",
   "validationAmount": "Ingresa un monto válido.",
   "validationFriends": "Agrega al menos un amigo.",
-  "validationSplit": "Selecciona al menos dos personas para dividir el gasto."
+  "validationSplit": "Selecciona al menos dos personas para dividir el gasto.",
+  "groupNameLabel": "Nombre del grupo (opcional)",
+  "groupNamePlaceholder": "Cena con amigos",
+  "addManualFriend": "Agregar \"{name}\"",
+  "editFullSplit": "Editar reparto completo",
+  "settleError": "No se pudo registrar el abono",
+  "sharedItemsTitle": "Ítems compartidos"
 }

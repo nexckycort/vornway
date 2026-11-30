@@ -2,16 +2,22 @@ import { useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Screen, ScreenHeader } from '@/components/ui/screen';
 import { Spinner } from '@/components/ui/spinner';
 import { Text } from '@/components/ui/text';
 import { api } from '@/lib/api';
+import { useI18n } from '@/lib/i18n';
 import { toDayBoundary } from '@/modules/groups/date-boundary';
-
-type DateFilterMode = 'all' | 'day' | 'range';
+import { colors } from '@/theme';
+import { PageHeader } from '../components/page-header';
+import {
+  type DateFilterMode,
+  ReportFilters,
+} from '../components/report-filters';
+import { CategoryHistory } from './components/category-history';
+import { CategoryParticipants } from './components/category-participants';
+import { CategorySummary } from './components/category-summary';
 
 export default function GroupCategoryReportScreen() {
   const {
@@ -34,10 +40,13 @@ export default function GroupCategoryReportScreen() {
     endDate?: string;
   }>();
   const router = useRouter();
+  const { t } = useI18n();
   const [startDate, setStartDate] = useState(
-    initialStartDate?.slice(0, 10) ?? '',
+    () => initialStartDate?.slice(0, 10) ?? '',
   );
-  const [endDate, setEndDate] = useState(initialEndDate?.slice(0, 10) ?? '');
+  const [endDate, setEndDate] = useState(
+    () => initialEndDate?.slice(0, 10) ?? '',
+  );
   const [dateFilterMode, setDateFilterMode] = useState<DateFilterMode>(
     initialStartDate || initialEndDate ? 'range' : 'all',
   );
@@ -100,12 +109,12 @@ export default function GroupCategoryReportScreen() {
     }),
     enabled: Boolean(id && (categoryId || categoryKey)),
   });
-  const name = category?.name ?? categoryName ?? 'Categoría';
+  const name =
+    category?.name ?? categoryName ?? t('groups.reports.categoryFallback');
   const amount = category?.amount ?? 0;
   const categoryColor = category?.fill ?? '#14B8A6';
-  const categoryIcon = category?.icon ?? '🏷️';
   const total = totals?.totalsByCurrency[currency] ?? 0;
-  const percentage = total > 0 ? Math.round((amount / total) * 100) : 0;
+  const percentage = total > 0 ? (amount / total) * 100 : 0;
   const members = groupQuery.data?.members ?? [];
   const participantShares = sharesQuery.data?.memberShares ?? [];
   const historyQuery = useQuery({
@@ -160,225 +169,140 @@ export default function GroupCategoryReportScreen() {
     },
   });
   const historyExpenses = historyQuery.data ?? [];
+  const expenseCount =
+    countQuery.data && 'expenseCount' in countQuery.data
+      ? countQuery.data.expenseCount
+      : 0;
+  const categoryShareKey =
+    uncategorized === 'true'
+      ? 'Sin categoría::'
+      : (categoryKey ?? (categoryId || 'Sin categoría::'));
+  const participants = members.map((member) => ({
+    memberId: member.id,
+    name: member.name,
+    image: member.image,
+    email: member.email,
+    isCurrentUser: member.isCurrentUser,
+    isOwner:
+      Boolean(member.userId) && groupQuery.data?.ownerId === member.userId,
+    selected: selectedParticipantIds.includes(member.id),
+    amount:
+      participantShares.find((item) => item.memberId === member.id)
+        ?.categorySharesByCurrency?.[currency]?.[categoryShareKey] ?? 0,
+  }));
+  const hasFilters =
+    dateFilterMode !== 'all' || selectedParticipantIds.length > 0;
+  const clearFilters = () => {
+    setDateFilterMode('all');
+    setSelectedDay('');
+    setStartDate('');
+    setEndDate('');
+    setSelectedParticipantIds([]);
+  };
   return (
-    <Screen>
-      <ScreenHeader
-        title="Detalle de categoría"
+    <SafeAreaView style={styles.screen}>
+      <PageHeader
+        title={t('groups.reports.categoryDetailTitle')}
+        backLabel={t('common.back')}
         onBack={() => router.replace(`/groups/${id}/reports` as never)}
       />
       <ScrollView contentContainerStyle={styles.content}>
         {totalsQuery.isLoading ? (
-          <Spinner color="#DE034D" />
+          <View style={styles.loading}>
+            <Spinner color={colors.primary} />
+          </View>
         ) : totalsQuery.isError || groupQuery.isError || sharesQuery.isError ? (
-          <Card style={styles.card}>
-            <Text style={styles.copy}>No pudimos cargar la categoría.</Text>
+          <View style={styles.errorBox}>
+            <Text style={styles.errorText}>
+              {t('groups.reports.categoryLoadFailed')}
+            </Text>
             <Button
+              variant="outline"
               onPress={() => {
                 void totalsQuery.refetch();
                 void groupQuery.refetch();
                 void sharesQuery.refetch();
               }}
             >
-              <Text style={styles.buttonText}>Reintentar</Text>
+              <Text style={styles.outlineText}>{t('common.retry')}</Text>
             </Button>
-          </Card>
+          </View>
         ) : (
           <>
-            {currencies.length > 1 ? (
-              <Card style={styles.currencyCard}>
-                <Text style={styles.copy}>Moneda</Text>
-                {currencies.map((item) => (
-                  <Button
-                    key={item}
-                    variant={item === currency ? 'default' : 'outline'}
-                    onPress={() => setSelectedCurrency(item)}
-                  >
-                    <Text
-                      style={
-                        item === currency
-                          ? styles.buttonText
-                          : styles.outlineText
-                      }
-                    >
-                      {item}
-                    </Text>
-                  </Button>
-                ))}
-              </Card>
-            ) : null}
-            <Card style={styles.card}>
-              <View style={styles.categoryHeader}>
-                <View
-                  style={[
-                    styles.categoryIcon,
-                    { backgroundColor: `${categoryColor}22` },
-                  ]}
-                >
-                  <Text style={styles.categoryEmoji}>{categoryIcon}</Text>
-                </View>
-                <Text style={styles.title}>{name}</Text>
-              </View>
-              <Text style={styles.amount}>
-                {amount} {currency}
-              </Text>
-              <Text style={styles.copy}>
-                {percentage}% del total del espacio
-              </Text>
-            </Card>
-            <Card style={styles.card}>
-              <Text style={styles.title}>Filtros</Text>
-              <View style={styles.filterModes}>
-                {(
-                  [
-                    ['all', 'Todas'],
-                    ['day', 'Día'],
-                    ['range', 'Rango'],
-                  ] as const
-                ).map(([value, label]) => (
-                  <Button
-                    key={value}
-                    size="sm"
-                    variant={dateFilterMode === value ? 'default' : 'outline'}
-                    onPress={() => setDateFilterMode(value)}
-                  >
-                    <Text
-                      style={
-                        dateFilterMode === value
-                          ? styles.buttonText
-                          : styles.outlineText
-                      }
-                    >
-                      {label}
-                    </Text>
-                  </Button>
-                ))}
-              </View>
-              {dateFilterMode === 'day' ? (
-                <Input
-                  value={selectedDay}
-                  onChangeText={setSelectedDay}
-                  placeholder="Día (AAAA-MM-DD)"
-                />
-              ) : null}
-              {dateFilterMode === 'range' ? (
-                <>
-                  <Input
-                    value={startDate}
-                    onChangeText={setStartDate}
-                    placeholder="Desde (AAAA-MM-DD)"
-                  />
-                  <Input
-                    value={endDate}
-                    onChangeText={setEndDate}
-                    placeholder="Hasta (AAAA-MM-DD)"
-                  />
-                </>
-              ) : null}
+            <ReportFilters
+              mode={dateFilterMode}
+              selectedDay={selectedDay}
+              startDate={startDate}
+              endDate={endDate}
+              currencies={currencies}
+              currency={currency}
+              onModeChange={setDateFilterMode}
+              onSelectedDayChange={setSelectedDay}
+              onStartDateChange={setStartDate}
+              onEndDateChange={setEndDate}
+              onCurrencyChange={setSelectedCurrency}
+            />
+            {hasFilters ? (
               <Button
-                variant="outline"
-                onPress={() => {
-                  setDateFilterMode('all');
-                  setSelectedDay('');
-                  setStartDate('');
-                  setEndDate('');
-                  setSelectedParticipantIds([]);
-                }}
+                variant="ghost"
+                size="sm"
+                onPress={clearFilters}
+                style={styles.clear}
               >
-                <Text style={styles.outlineText}>Limpiar filtros</Text>
+                <Text style={styles.clearText}>
+                  {t('groups.reports.clearFilters')}
+                </Text>
               </Button>
-              <Text style={styles.copy}>Participantes</Text>
-              {members.map((member) => {
-                const active = selectedParticipantIds.includes(member.id);
-                const share = participantShares.find(
-                  (item) => item.memberId === member.id,
-                );
-                const categoryShareKey =
-                  uncategorized === 'true'
-                    ? 'Sin categoría::'
-                    : (categoryKey ?? (categoryId || 'Sin categoría::'));
-                const memberAmount =
-                  share?.categorySharesByCurrency?.[currency]?.[
-                    categoryShareKey
-                  ] ?? 0;
-                return (
-                  <Button
-                    key={member.id}
-                    variant={active ? 'default' : 'outline'}
-                    onPress={() =>
-                      setSelectedParticipantIds((current) =>
-                        active
-                          ? current.filter((value) => value !== member.id)
-                          : [...current, member.id],
-                      )
-                    }
-                  >
-                    <Text
-                      style={active ? styles.buttonText : styles.outlineText}
-                    >
-                      {member.name} · {memberAmount} {currency}
-                    </Text>
-                  </Button>
-                );
-              })}
-            </Card>
-            <Card style={styles.card}>
-              <Text style={styles.title}>Historial</Text>
-              <Text style={styles.copy}>
-                {countQuery.data && 'expenseCount' in countQuery.data
-                  ? countQuery.data.expenseCount
-                  : 0}{' '}
-                gastos registrados en esta categoría.
-              </Text>
-              {historyQuery.isLoading ? (
-                <Spinner color="#DE034D" />
-              ) : historyExpenses.length === 0 ? (
-                <Text style={styles.copy}>No hay gastos en este filtro.</Text>
-              ) : (
-                historyExpenses.map((expense) => (
-                  <Button
-                    key={expense.id}
-                    variant="ghost"
-                    onPress={() =>
-                      router.push(
-                        `/groups/${id}/expense/${expense.id}` as never,
-                      )
-                    }
-                  >
-                    <Text style={styles.historyTitle}>
-                      {expense.description}
-                    </Text>
-                    <Text style={styles.copy}>
-                      {expense.amount} {expense.currency} ·{' '}
-                      {new Date(expense.date).toLocaleDateString('es-CO')}
-                    </Text>
-                  </Button>
-                ))
-              )}
-            </Card>
+            ) : null}
+            <CategorySummary
+              name={name}
+              color={categoryColor}
+              currency={currency}
+              amount={amount}
+              expenseCount={expenseCount}
+              percentage={percentage}
+            />
+            <CategoryParticipants
+              participants={participants}
+              currency={currency}
+              onToggle={(memberId) =>
+                setSelectedParticipantIds((current) =>
+                  current.includes(memberId)
+                    ? current.filter((value) => value !== memberId)
+                    : [...current, memberId],
+                )
+              }
+            />
+            <CategoryHistory
+              expenses={historyExpenses}
+              expenseCount={expenseCount}
+              color={categoryColor}
+              isLoading={historyQuery.isLoading}
+              onOpenExpense={(expenseId) =>
+                router.push(`/groups/${id}/expense/${expenseId}` as never)
+              }
+            />
           </>
         )}
       </ScrollView>
-    </Screen>
+    </SafeAreaView>
   );
 }
+
 const styles = StyleSheet.create({
-  content: { gap: 12, padding: 16 },
-  card: { gap: 12, padding: 20 },
-  categoryHeader: { alignItems: 'center', flexDirection: 'row', gap: 12 },
-  categoryIcon: {
-    alignItems: 'center',
-    borderRadius: 16,
-    height: 48,
-    justifyContent: 'center',
-    width: 48,
+  screen: { backgroundColor: colors.card, flex: 1 },
+  content: { gap: 16, paddingBottom: 32, paddingHorizontal: 16 },
+  loading: { paddingVertical: 24 },
+  errorBox: {
+    backgroundColor: '#FEF2F2',
+    borderColor: '#FECACA',
+    borderRadius: 18,
+    borderWidth: 1,
+    gap: 12,
+    padding: 16,
   },
-  categoryEmoji: { fontSize: 22 },
-  currencyCard: { gap: 8, padding: 16 },
-  filterModes: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  title: { color: '#0F172A', fontSize: 20, fontWeight: '600' },
-  amount: { color: '#DE034D', fontSize: 28, fontWeight: '600' },
-  copy: { color: '#64748B', fontSize: 14 },
-  outlineText: { color: '#0F172A', fontSize: 14, fontWeight: '600' },
-  buttonText: { color: '#FFFFFF', fontSize: 14, fontWeight: '600' },
-  historyTitle: { color: '#0F172A', fontSize: 15, fontWeight: '600' },
+  errorText: { color: '#B91C1C', fontSize: 14 },
+  outlineText: { color: colors.heading, fontSize: 14, fontWeight: '500' },
+  clear: { alignSelf: 'flex-start', marginTop: -8 },
+  clearText: { color: colors.primary, fontSize: 14, fontWeight: '500' },
 });

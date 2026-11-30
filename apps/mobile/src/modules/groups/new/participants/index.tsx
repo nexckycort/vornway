@@ -1,32 +1,46 @@
+import {
+  CirclePlusIcon,
+  ImageAdd01Icon,
+  UserAdd01Icon,
+} from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import * as Network from 'expo-network';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, ScrollView, Share, StyleSheet } from 'react-native';
+import {
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Screen, ScreenHeader } from '@/components/ui/screen';
 import { Spinner } from '@/components/ui/spinner';
 import { Text } from '@/components/ui/text';
 import { api } from '@/lib/api';
 import { authClient } from '@/lib/auth-client';
+import { useI18n } from '@/lib/i18n';
 import { enqueueGroup, syncPendingGroups } from '@/lib/offline-group-queue';
+import { PageHeader } from '@/modules/groups/[id]/reports/components/page-header';
+import { colors } from '@/theme';
 import { useUsernameRequirement } from '../../../username/use-username-requirement';
 import {
   clearGroupDraft,
   loadGroupDraft,
   saveGroupDraft,
 } from '../group-create-draft';
-
-type Participant = {
-  name: string;
-  userId?: string;
-  username?: string | null;
-  email?: string | null;
-};
+import { GroupCreated } from './components/group-created';
+import {
+  AddedParticipantRow,
+  type Participant,
+  SearchResultRow,
+} from './components/participant-rows';
 
 export default function GroupCreateParticipantsScreen() {
   const { name, type, description, draftId, from } = useLocalSearchParams<{
@@ -37,6 +51,7 @@ export default function GroupCreateParticipantsScreen() {
     from?: 'home' | 'groups';
   }>();
   const router = useRouter();
+  const { t } = useI18n();
   const queryClient = useQueryClient();
   const { data: session } = authClient.useSession();
   const { ensureUsername, usernameDialog } = useUsernameRequirement();
@@ -127,10 +142,10 @@ export default function GroupCreateParticipantsScreen() {
   const createGroup = useCallback(async () => {
     if (!(await ensureUsername())) return false;
     createMutation.mutate(undefined, {
-      onError: () => Alert.alert('No se pudo crear', 'Intenta nuevamente.'),
+      onError: () => Alert.alert(t('groups.participants.createFailed')),
     });
     return true;
-  }, [createMutation, ensureUsername]);
+  }, [createMutation, ensureUsername, t]);
   useEffect(() => {
     if (
       type !== 'personal' ||
@@ -166,10 +181,7 @@ export default function GroupCreateParticipantsScreen() {
   async function chooseImage() {
     const network = await Network.getNetworkStateAsync();
     if (!network.isConnected || network.isInternetReachable === false) {
-      Alert.alert(
-        'Imagen no disponible sin conexión',
-        'Conéctate a internet para agregar una imagen al espacio.',
-      );
+      Alert.alert(t('groups.form.offlineImageUploadFailed'));
       return;
     }
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -196,70 +208,58 @@ export default function GroupCreateParticipantsScreen() {
     }
   }
   if (createdGroup) {
-    const inviteLink = createdGroup.inviteCode
-      ? `https://join.vornway.com/${createdGroup.inviteCode}`
-      : '';
     return (
-      <Screen>
-        <ScreenHeader
-          title="Espacio creado"
-          onBack={() =>
-            router.replace({
-              pathname: '/groups/new',
-              params: { draftId, from: from ?? 'groups' },
-            } as never)
-          }
-        />
-        <ScrollView contentContainerStyle={styles.content}>
-          <Card style={styles.successCard}>
-            <Text style={styles.successTitle}>{createdGroup.name}</Text>
-            <Text style={styles.copy}>
-              {createdGroup.queued
-                ? 'El espacio quedó guardado y se sincronizará cuando vuelva la conexión.'
-                : 'Comparte este enlace para invitar a los demás participantes.'}
-            </Text>
-            {inviteLink ? (
-              <Card style={styles.linkCard}>
-                <Text selectable style={styles.linkText}>
-                  {inviteLink}
-                </Text>
-              </Card>
-            ) : null}
-            <Button
-              variant="outline"
-              disabled={!inviteLink}
-              onPress={() =>
-                void Share.share({
-                  title: createdGroup.name,
-                  message: `Únete a ${createdGroup.name} en Vornway: ${inviteLink}`,
-                  url: inviteLink,
-                })
-              }
-            >
-              <Text style={styles.outlineText}>Compartir enlace</Text>
-            </Button>
-            <Button
-              onPress={() =>
-                router.replace(
-                  createdGroup.queued
-                    ? ('/spaces' as never)
-                    : (`/groups/${createdGroup.id}` as never),
-                )
-              }
-            >
-              <Text style={styles.buttonText}>
-                {createdGroup.queued ? 'Volver a espacios' : 'Ir al espacio'}
-              </Text>
-            </Button>
-          </Card>
-        </ScrollView>
-      </Screen>
+      <GroupCreated
+        name={createdGroup.name}
+        inviteLink={
+          createdGroup.inviteCode
+            ? `https://join.vornway.com/${createdGroup.inviteCode}`
+            : ''
+        }
+        imageDataUrl={imageDataUrl}
+        queued={Boolean(createdGroup.queued)}
+        onBack={() =>
+          router.replace({
+            pathname: '/groups/new',
+            params: { draftId, from: from ?? 'groups' },
+          } as never)
+        }
+        onOpen={() =>
+          router.replace(
+            createdGroup.queued
+              ? ('/spaces' as never)
+              : (`/groups/${createdGroup.id}` as never),
+          )
+        }
+      />
     );
   }
+  const searchResults = (searchQuery.data?.data ?? []).map((user) => ({
+    id: user.id,
+    name: user.name,
+    username: user.username,
+    email: user.email,
+    isCurrentUser: user.id === currentUserId,
+  }));
+  const isSearching = debouncedInput.length > 1 && searchQuery.isFetching;
+  const hasNoResults =
+    debouncedInput.length > 1 &&
+    searchQuery.isSuccess &&
+    !searchQuery.isFetching &&
+    searchResults.length === 0;
+  const countLabel =
+    participants.length === 0
+      ? t('groups.participants.extraParticipantsNone')
+      : participants.length === 1
+        ? t('groups.participants.extraParticipantsOne')
+        : t('groups.participants.extraParticipantsMany', {
+            count: participants.length,
+          });
   return (
-    <Screen>
-      <ScreenHeader
-        title="Participantes"
+    <SafeAreaView style={styles.screen}>
+      <PageHeader
+        title={t('groups.participants.title')}
+        backLabel={t('common.back')}
         onBack={() =>
           router.replace({
             pathname: '/groups/new',
@@ -273,111 +273,215 @@ export default function GroupCreateParticipantsScreen() {
           } as never)
         }
       />
-      <ScrollView contentContainerStyle={styles.content}>
-        <Card style={styles.card}>
-          <Text style={styles.title}>{name || 'Nuevo espacio'}</Text>
-          <Text style={styles.copy}>
-            Agrega personas manualmente o vincula usuarios de Vornway.
-          </Text>
-          {imageDataUrl ? (
-            <Image
-              source={{ uri: imageDataUrl }}
-              style={styles.image}
-              contentFit="cover"
-            />
-          ) : null}
-          <Button variant="outline" onPress={() => void chooseImage()}>
-            <Text style={styles.outlineText}>Agregar imagen del espacio</Text>
-          </Button>
-          <Input
-            value={input}
-            onChangeText={setInput}
-            placeholder="Nombre o usuario"
-          />
-          <Button
-            variant="outline"
-            disabled={!input.trim()}
-            onPress={() => addParticipant({ name: input.trim() })}
-          >
-            <Text style={styles.outlineText}>Agregar manualmente</Text>
-          </Button>
-          {searchQuery.data?.data.map((user) => (
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={styles.flex}
+      >
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.content}
+        >
+          <View style={styles.summary}>
+            <View style={styles.summaryRow}>
+              {imageDataUrl ? (
+                <Image
+                  source={{ uri: imageDataUrl }}
+                  contentFit="cover"
+                  style={styles.image}
+                />
+              ) : null}
+              <View style={styles.summaryBody}>
+                <Text numberOfLines={1} style={styles.groupName}>
+                  {name || t('groups.form.selectionTitle')}
+                </Text>
+                <Text style={styles.groupType}>{type}</Text>
+              </View>
+            </View>
             <Button
-              key={user.id}
               variant="outline"
-              disabled={user.id === currentUserId}
-              onPress={() =>
-                user.id === currentUserId
-                  ? undefined
-                  : addParticipant({
-                      name: user.name,
-                      userId: user.id,
-                      username: user.username,
-                      email: user.email,
-                    })
-              }
+              style={styles.imageButton}
+              onPress={() => void chooseImage()}
             >
+              <HugeiconsIcon
+                icon={ImageAdd01Icon}
+                size={16}
+                color={colors.text}
+              />
               <Text style={styles.outlineText}>
-                {user.name}
-                {user.username ? ` · @${user.username}` : ''}
-                {!user.username && user.email ? ` · ${user.email}` : ''}
-                {user.id === currentUserId ? ' · Tú' : ''}
+                {t('groups.form.uploadImage')}
               </Text>
             </Button>
-          ))}
+          </View>
+          <Text style={styles.label}>
+            {t('groups.participants.nameOrUsername')}
+          </Text>
+          <View style={styles.inputRow}>
+            <Input
+              value={input}
+              onChangeText={setInput}
+              onSubmitEditing={() =>
+                input.trim()
+                  ? addParticipant({ name: input.trim() })
+                  : undefined
+              }
+              placeholder={t('groups.participants.searchPlaceholder')}
+              returnKeyType="done"
+              style={styles.input}
+            />
+            <Button
+              size="icon-lg"
+              accessibilityLabel={t('groups.participants.addAria')}
+              disabled={!input.trim()}
+              onPress={() => addParticipant({ name: input.trim() })}
+              style={styles.addButton}
+            >
+              <HugeiconsIcon
+                icon={UserAdd01Icon}
+                size={20}
+                color={colors.primaryForeground}
+              />
+            </Button>
+          </View>
+          <Text style={styles.hint}>{t('groups.participants.searchCopy')}</Text>
+          {isSearching ? (
+            <Text style={styles.status}>
+              {t('groups.participants.searching')}
+            </Text>
+          ) : null}
+          {hasNoResults ? (
+            <Text style={styles.status}>
+              {t('groups.participants.noSearchResultsManual')}
+            </Text>
+          ) : null}
           {searchQuery.isError ? (
             <Button variant="ghost" onPress={() => void searchQuery.refetch()}>
-              <Text style={styles.copy}>No se pudo buscar. Reintentar</Text>
+              <Text style={styles.status}>{t('common.retry')}</Text>
             </Button>
           ) : null}
-          {participants.map((participant) => (
-            <Button
-              key={participant.userId ?? participant.name}
-              variant="ghost"
-              onPress={() =>
-                setParticipants((current) =>
-                  current.filter((item) => item !== participant),
-                )
-              }
-            >
-              <Text style={styles.copy}>
-                ✓ {participant.name}
-                {participant.username
-                  ? ` · @${participant.username}`
-                  : participant.email
-                    ? ` · ${participant.email}`
-                    : ''}{' '}
-                · Quitar
-              </Text>
-            </Button>
-          ))}
+          {searchResults.length > 0 ? (
+            <View style={styles.list}>
+              {searchResults.map((candidate) => (
+                <SearchResultRow
+                  key={candidate.id}
+                  candidate={candidate}
+                  onPress={() =>
+                    addParticipant({
+                      name: candidate.name,
+                      userId: candidate.id,
+                      username: candidate.username,
+                      email: candidate.email,
+                    })
+                  }
+                />
+              ))}
+            </View>
+          ) : null}
+          <Text style={styles.hint}>{countLabel}</Text>
+          <View style={styles.list}>
+            {participants.map((participant) => (
+              <AddedParticipantRow
+                key={participant.userId ?? participant.name}
+                participant={participant}
+                onRemove={() =>
+                  setParticipants((current) =>
+                    current.filter((item) => item !== participant),
+                  )
+                }
+              />
+            ))}
+          </View>
+        </ScrollView>
+        <View style={styles.footer}>
+          <Button
+            variant="outline"
+            disabled={createMutation.isPending}
+            onPress={() => void createGroup()}
+            style={styles.footerButton}
+          >
+            <Text style={styles.outlineText}>
+              {t('groups.participants.skip')}
+            </Text>
+          </Button>
           <Button
             disabled={createMutation.isPending}
             onPress={() => void createGroup()}
+            style={styles.footerButton}
           >
             {createMutation.isPending ? (
-              <Spinner color="#FFFFFF" />
+              <Spinner color={colors.primaryForeground} />
             ) : (
-              <Text style={styles.buttonText}>Crear espacio</Text>
+              <>
+                <HugeiconsIcon
+                  icon={CirclePlusIcon}
+                  size={16}
+                  color={colors.primaryForeground}
+                />
+                <Text style={styles.primaryText}>
+                  {t('common.createGroup')}
+                </Text>
+              </>
             )}
           </Button>
-        </Card>
-      </ScrollView>
+        </View>
+      </KeyboardAvoidingView>
       {usernameDialog}
-    </Screen>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, paddingBottom: 152 },
-  card: { gap: 12, padding: 18 },
-  title: { color: '#0F172A', fontSize: 22, fontWeight: '600' },
-  copy: { color: '#64748B', fontSize: 14, lineHeight: 20 },
-  buttonText: { color: '#FFFFFF', fontSize: 14, fontWeight: '600' },
-  outlineText: { color: '#0F172A', fontSize: 14, fontWeight: '600' },
-  image: { borderRadius: 16, height: 120, width: 120 },
-  successCard: { gap: 14, padding: 20 },
-  successTitle: { color: '#0F172A', fontSize: 24, fontWeight: '600' },
-  linkCard: { padding: 12, backgroundColor: '#F8FAFC' },
-  linkText: { color: '#334155', fontSize: 13 },
+  screen: { backgroundColor: colors.card, flex: 1 },
+  flex: { flex: 1 },
+  content: { paddingBottom: 24, paddingHorizontal: 16 },
+  summary: {
+    borderColor: colors.border,
+    borderRadius: 18,
+    borderWidth: 1,
+    gap: 12,
+    marginBottom: 12,
+    padding: 16,
+  },
+  summaryRow: { alignItems: 'center', flexDirection: 'row', gap: 12 },
+  image: { borderRadius: 18, height: 48, width: 48 },
+  summaryBody: { flex: 1, minWidth: 0 },
+  groupName: { color: colors.foreground, fontSize: 16, fontWeight: '600' },
+  groupType: {
+    color: colors.muted,
+    fontSize: 12,
+    letterSpacing: 0.6,
+    marginTop: 4,
+    textTransform: 'uppercase',
+  },
+  imageButton: { borderColor: colors.border },
+  label: { color: colors.text, fontSize: 14, fontWeight: '500', marginTop: 8 },
+  inputRow: { flexDirection: 'row', gap: 8, marginTop: 8 },
+  input: {
+    backgroundColor: colors.card,
+    borderColor: colors.border,
+    borderRadius: 18,
+    flex: 1,
+    fontSize: 14,
+    height: 48,
+  },
+  addButton: { borderRadius: 18 },
+  hint: { color: colors.muted, fontSize: 12, marginTop: 12 },
+  status: { color: colors.muted, fontSize: 14, marginTop: 12 },
+  list: { gap: 8, marginTop: 12 },
+  footer: {
+    backgroundColor: colors.background,
+    borderTopColor: colors.border,
+    borderTopWidth: 1,
+    flexDirection: 'row',
+    gap: 12,
+    paddingBottom: 12,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+  },
+  footerButton: { flex: 1 },
+  outlineText: { color: colors.text, fontSize: 14, fontWeight: '500' },
+  primaryText: {
+    color: colors.primaryForeground,
+    fontSize: 14,
+    fontWeight: '500',
+  },
 });

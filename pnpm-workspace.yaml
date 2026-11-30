@@ -20,7 +20,7 @@ catalog:
   '@effect/platform-node-shared': 4.0.5
   effect: 4.0.5
   '@better-auth/expo': ^1.6.26
-  '@effect/tsgo': 0.53.3
+  '@effect/tsgo': 0.64.1
   eslint-plugin-react-doctor: 0.9.18
   react-doctor: 0.9.18
   tsrs: 0.20.1-ts7.1.0-beta
@@ -42,6 +42,8 @@ catalog:
 
 minimumReleaseAgeExclude:
   - tsrs
+  - '@effect/tsgo'
+  - '@effect/tsgo-*'
   - '@tsrs/*'
   - '@expo/*'
   - '@react-native/*'

@@ -10,7 +10,7 @@ import type { Cursor } from '@vornway/contracts/schema';
 
 export type { Cursor };
 
-import { Cause, Data, Effect, Exit, Option } from 'effect';
+import { Cause, Data, Effect, Exit, Option, type Types } from 'effect';
 import { FetchHttpClient, HttpClient, HttpClientRequest } from 'effect/http';
 import {
   type HttpApi,
@@ -18,7 +18,6 @@ import {
   type HttpApiEndpoint,
   type HttpApiGroup,
 } from 'effect/http-api';
-import type { DeepMutable, Simplify } from 'effect/Types';
 
 type Groups = typeof Api extends HttpApi.HttpApi<string, infer G> ? G : never;
 
@@ -47,7 +46,7 @@ type Call<
   'decoded-only'
 >;
 
-type OmittableParts<R> = Simplify<
+type OmittableParts<R> = Types.Simplify<
   {
     readonly [K in keyof R as IsOmittable<R[K]> extends true ? never : K]: R[K];
   } & {
@@ -83,7 +82,7 @@ export type ApiRequest<
 export type ApiSuccess<
   G extends GroupId,
   E extends EndpointId<G>,
-> = DeepMutable<Effect.Success<Call<G, E>>>;
+> = Types.DeepMutable<Effect.Success<Call<G, E>>>;
 
 export type ApiPayload<
   G extends GroupId,

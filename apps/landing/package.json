@@ -23,7 +23,7 @@
     "@astrojs/sitemap": "3.7.3",
     "@tailwindcss/vite": "^4.1.18",
     "@types/bun": "catalog:",
-    "typescript": "catalog:",
+    "typescript": "~6.0.3",
     "wrangler": "catalog:"
   }
 }

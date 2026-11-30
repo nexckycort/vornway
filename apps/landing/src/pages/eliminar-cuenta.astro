@@ -1,0 +1,44 @@
+---
+import { CONTACT_EMAIL } from "../content/site";
+import LegalPage from "../layouts/LegalPage.astro";
+---
+
+<LegalPage
+  title="Eliminar tu cuenta de Vornway"
+  description="Cómo eliminar tu cuenta de Vornway y qué datos se borran."
+  updatedAt="30 de noviembre de 2026"
+>
+  <h2>Desde la app</h2>
+  <ol>
+    <li>Abre Vornway e inicia sesión.</li>
+    <li>Ve a la pestaña <strong>Perfil</strong>.</li>
+    <li>Toca <strong>Eliminar cuenta</strong> y confirma.</li>
+  </ol>
+  <p>La cuenta se elimina de inmediato y se cierra la sesión en ese dispositivo.</p>
+
+  <h2>Sin la app</h2>
+  <p>
+    Escríbenos a <a href={`mailto:${CONTACT_EMAIL}?subject=Eliminar%20mi%20cuenta`}>{CONTACT_EMAIL}</a> desde el
+    correo con el que usas Vornway, con el asunto <strong>“Eliminar mi cuenta”</strong>. Eliminaremos la cuenta en un
+    plazo máximo de 15 días hábiles y te confirmaremos por correo.
+  </p>
+
+  <h2>Qué se elimina</h2>
+  <ul>
+    <li>Tu cuenta: nombre, nombre de usuario, correo, foto de perfil y cuentas vinculadas de Google.</li>
+    <li>Todas tus sesiones y tokens de notificaciones.</li>
+    <li>Los espacios que creaste, con sus gastos, recibos e invitaciones.</li>
+    <li>Tus deudas, metas de ahorro, finanzas, notificaciones y comentarios enviados.</li>
+  </ul>
+
+  <h2>Qué se conserva</h2>
+  <p>
+    En los espacios de otras personas en los que participaste se conserva tu nombre como participante y los gastos ya
+    registrados, sin vínculo con una cuenta, para que los saldos del resto del grupo sigan siendo correctos. Los demás
+    miembros pueden quitarte del espacio.
+  </p>
+  <p>
+    No conservamos copias de tu cuenta después de eliminarla, salvo lo que la ley nos obligue a guardar.
+    Más detalles en la <a href="/privacidad">política de privacidad</a>.
+  </p>
+</LegalPage>

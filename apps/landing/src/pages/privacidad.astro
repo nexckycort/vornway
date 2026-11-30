@@ -1,0 +1,172 @@
+---
+import { CONTACT_EMAIL } from "../content/site";
+import LegalPage from "../layouts/LegalPage.astro";
+---
+
+<LegalPage
+  title="Política de privacidad"
+  description="Qué datos recoge Vornway, para qué los usa, con quién los comparte y cómo puedes eliminarlos."
+  updatedAt="30 de noviembre de 2026"
+>
+  <p>
+    Vornway es una aplicación para organizar gastos compartidos en grupo: viajes, casa y planes con amigos.
+    Esta política explica qué datos personales tratamos cuando usas la app de Android, la aplicación web
+    (<a href="https://app.vornway.com">app.vornway.com</a>) y este sitio, para qué los usamos y qué derechos
+    tienes sobre ellos.
+  </p>
+  <p>
+    El responsable del tratamiento es Vornway. Para cualquier consulta sobre privacidad escríbenos a <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
+  </p>
+
+  <h2>1. Datos que recogemos</h2>
+
+  <h3>Datos de tu cuenta</h3>
+  <ul>
+    <li>Tu correo electrónico, que usamos para iniciar sesión con un código de un solo uso.</li>
+    <li>
+      Si inicias sesión con Google: tu nombre, correo, foto de perfil y el identificador de tu cuenta de Google.
+      No recibimos tu contraseña de Google.
+    </li>
+    <li>El nombre, nombre de usuario y foto de perfil que elijas en la app.</li>
+  </ul>
+
+  <h3>Contenido que creas</h3>
+  <ul>
+    <li>
+      Espacios (grupos) con su nombre, descripción e imagen, y los nombres de sus participantes. Los participantes
+      pueden ser personas que no usan Vornway; en ese caso solo guardamos el nombre que tú escribas.
+    </li>
+    <li>
+      Gastos: descripción, monto, moneda, quién pagó, entre quiénes se divide, notas y, si la agregas, una foto del
+      recibo. Si pegas un enlace de Google Maps o datos de una reserva, guardamos el lugar, la dirección y los datos
+      de contacto que escribas.
+    </li>
+    <li>Liquidaciones, deudas, metas de ahorro y gastos compartidos con amigos.</li>
+    <li>Los comentarios y capturas de pantalla que nos envíes desde la sección de opiniones.</li>
+  </ul>
+
+  <h3>Datos técnicos</h3>
+  <ul>
+    <li>
+      La dirección IP y el agente de usuario (tipo de navegador o app) de cada sesión iniciada, para mantener tu sesión
+      y proteger tu cuenta.
+    </li>
+    <li>
+      Si aceptas las notificaciones, el token de notificaciones push de tu dispositivo. En Android las notificaciones
+      se entregan a través de Expo y Firebase Cloud Messaging de Google.
+    </li>
+  </ul>
+
+  <h3>Permisos del dispositivo</h3>
+  <ul>
+    <li>
+      <strong>Cámara:</strong> solo para escanear el código QR de invitación a un espacio. No tomamos fotos ni videos.
+    </li>
+    <li>
+      <strong>Fotos:</strong> solo cuando eliges una imagen para tu perfil, un espacio, un recibo o un comentario.
+    </li>
+    <li><strong>Notificaciones:</strong> para avisarte de gastos y movimientos en tus espacios.</li>
+  </ul>
+  <p>
+    Vornway no accede a tu ubicación, tus contactos ni tu micrófono. No usamos publicidad, no recogemos el
+    identificador de publicidad de tu dispositivo y no usamos herramientas de analítica de terceros.
+  </p>
+
+  <h2>2. Para qué usamos tus datos</h2>
+  <ul>
+    <li>Crear y mantener tu cuenta e iniciar sesión.</li>
+    <li>Mostrar tus espacios, gastos y saldos a ti y a los miembros de los espacios en los que participas.</li>
+    <li>Enviarte el código de inicio de sesión y las notificaciones que actives.</li>
+    <li>Responder tus mensajes y mejorar la app a partir de los comentarios que nos envíes.</li>
+    <li>Proteger el servicio frente a abusos y cumplir obligaciones legales.</li>
+  </ul>
+  <p>No vendemos tus datos ni los usamos para publicidad.</p>
+
+  <h2>3. Quién puede ver tus datos</h2>
+  <ul>
+    <li>
+      <strong>Miembros de tus espacios:</strong> ven tu nombre, tu foto y los gastos, pagos y saldos del espacio.
+    </li>
+    <li>
+      <strong>Otros usuarios:</strong> pueden encontrarte por tu nombre de usuario, nombre o correo para agregarte a
+      un espacio o compartir un gasto contigo.
+    </li>
+    <li>
+      <strong>Cualquier persona con un enlace de invitación:</strong> puede ver el nombre del espacio y unirse a él.
+      Comparte los enlaces y códigos QR solo con quien quieras invitar.
+    </li>
+  </ul>
+
+  <h2>4. Proveedores con los que compartimos datos</h2>
+  <p>Usamos proveedores que tratan datos por cuenta nuestra, solo para prestar el servicio:</p>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Proveedor</th><th>Para qué</th><th>Datos</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Google</td><td>Inicio de sesión con Google</td><td>Datos de tu cuenta de Google</td></tr>
+        <tr><td>Resend</td><td>Envío del código de inicio de sesión</td><td>Tu correo y el código</td></tr>
+        <tr>
+          <td>Expo y Firebase Cloud Messaging</td>
+          <td>Notificaciones push y actualizaciones de la app</td>
+          <td>Token de notificaciones y contenido de la notificación</td>
+        </tr>
+        <tr>
+          <td>Cloudflare</td>
+          <td>Alojamiento del sitio, la app web y las imágenes</td>
+          <td>Imágenes que subes y datos técnicos de conexión</td>
+        </tr>
+        <tr>
+          <td>Proveedores de infraestructura en la nube</td>
+          <td>Servidores y base de datos</td>
+          <td>Los datos de tu cuenta y el contenido que creas</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p>
+    Para mostrar el código QR de invitación usamos quickchart.io, que recibe el enlace de invitación del espacio.
+    Para las tasas de cambio consultamos servicios públicos que solo reciben los códigos de moneda.
+    Algunos de estos proveedores pueden procesar datos fuera de tu país; exigimos que los protejan con medidas
+    adecuadas.
+  </p>
+
+  <h2>5. Seguridad</h2>
+  <p>
+    Todos los datos viajan cifrados (HTTPS). En tu dispositivo, la sesión se guarda en el almacenamiento seguro del
+    sistema. Ningún sistema es infalible, pero aplicamos medidas razonables para proteger tu información.
+  </p>
+
+  <h2>6. Cuánto tiempo conservamos tus datos</h2>
+  <p>
+    Conservamos tus datos mientras tengas una cuenta. Si la eliminas, borramos tu cuenta, tus sesiones, los espacios
+    que creaste con sus gastos, tus deudas, metas, finanzas, notificaciones y comentarios. En los espacios de otras
+    personas en los que participaste se conserva tu nombre como participante y los gastos registrados, para que los
+    saldos del resto del grupo sigan siendo correctos.
+  </p>
+
+  <h2>7. Tus derechos y cómo eliminar tu cuenta</h2>
+  <p>
+    Puedes acceder a tus datos, corregirlos, exportar los gastos de un espacio en CSV y eliminar tu cuenta en cualquier
+    momento. Para eliminarla, ve a <strong>Perfil → Eliminar cuenta</strong> en la app o sigue las instrucciones en <a href="/eliminar-cuenta">vornway.com/eliminar-cuenta</a>.
+  </p>
+  <p>
+    Si vives en Colombia, tienes los derechos de conocer, actualizar, rectificar y suprimir tus datos y revocar la
+    autorización según la Ley 1581 de 2012. Si vives en otro país, tienes los derechos que te reconozca la ley local.
+    Para ejercerlos escribe a <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>; responderemos en un plazo
+    máximo de 15 días hábiles.
+  </p>
+
+  <h2>8. Menores de edad</h2>
+  <p>
+    Vornway está dirigida a personas mayores de 18 años. No recogemos a sabiendas datos de menores; si crees que un
+    menor nos dio sus datos, escríbenos y los eliminaremos.
+  </p>
+
+  <h2>9. Cambios en esta política</h2>
+  <p>
+    Si cambiamos esta política, actualizaremos la fecha de arriba y, si el cambio es importante, te avisaremos en la
+    app.
+  </p>
+</LegalPage>

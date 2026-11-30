@@ -89,7 +89,9 @@ const config: ExpoConfig = {
   },
   plugins: [
     '@react-native-vector-icons/ionicons',
-    'expo-camera',
+    // The app never records audio: the camera only scans invite QR codes and the picker only picks photos.
+    ['expo-camera', { microphonePermission: false, recordAudioAndroid: false }],
+    ['expo-image-picker', { microphonePermission: false }],
     'expo-notifications',
     'expo-router',
     [

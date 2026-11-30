@@ -4,6 +4,12 @@ import { makeTestApp } from '../../../testkit/app';
 import { testEffect } from '../../../testkit/effect';
 import { stringifyJson } from '../../../testkit/json';
 import { signIn } from '../../../testkit/login';
+import {
+  addMember,
+  createExpense,
+  createGroup,
+  memberIdOf,
+} from '../groups/test-support';
 
 const DATA_URL = 'data:image/png;base64,iVBORw0KGgo=';
 
@@ -21,6 +27,9 @@ describe('users', () => {
           headers: { 'content-type': 'application/json' },
           body: stringifyJson({ username: 'ana' }),
         })).status,
+      ).toBe(401);
+      expect(
+        (yield* app.fetch('/api/users/me', { method: 'DELETE' })).status,
       ).toBe(401);
     }),
   );
@@ -233,6 +242,105 @@ describe('users', () => {
           ]),
         ).toEqual([{ image: null }]);
       }),
+    );
+  });
+
+  describe('remove', () => {
+    testEffect(
+      'deletes the account, its sessions, its spaces and their files',
+      () =>
+        Effect.gen(function* () {
+          const app = yield* makeTestApp();
+          const ana = yield* signIn(app, 'ana@vornway.test');
+          yield* ana.device.patch('/api/users/me/image', { dataUrl: DATA_URL });
+          const { id: group } = yield* createGroup(ana.device, {
+            image: { dataUrl: DATA_URL },
+          });
+          const payer = yield* memberIdOf(app, group, ana.id);
+          const expense = yield* createExpense(ana.device, group, {
+            paidById: payer,
+            attachmentImage: { dataUrl: DATA_URL },
+          });
+          const goal = yield* ana.device.post('/api/goals', {
+            name: 'Viaje',
+            currency: 'COP',
+            targetAmount: 1000,
+            startDate: '2026-01-01',
+            endDate: '2026-12-31',
+            installmentCount: 4,
+          });
+          const report = yield* ana.device.post('/api/feedback', {
+            type: 'BUG',
+            title: 'Crash',
+            description: 'It crashes',
+            images: [{ dataUrl: DATA_URL }],
+          });
+          expect(goal.status).toBe(201);
+          expect(report.status).toBe(201);
+
+          const removed = yield* ana.device.delete('/api/users/me');
+
+          expect(removed).toEqual({ status: 200, body: { id: ana.id } });
+          expect(
+            (yield* ana.device.get('/api/users/search?query=ana')).status,
+          ).toBe(401);
+          const rows = yield* app.db.query(
+            `select
+              (select count(*) from "user" where id = $1)::int as users,
+              (select count(*) from session where "userId" = $1)::int as sessions,
+              (select count(*) from "group" where "ownerId" = $1)::int as groups,
+              (select count(*) from user_feedback where user_id = $1)::int as feedback`,
+            [ana.id],
+          );
+          expect(rows).toEqual([
+            { users: 0, sessions: 0, groups: 0, feedback: 0 },
+          ]);
+          expect(app.storage.deleted).toEqual(
+            expect.arrayContaining([
+              `/users/${ana.id}/avatar.webp`,
+              `/groups/${group}/cover.webp`,
+              `/groups/${group}/expenses/${expense}/attachment.webp`,
+              `https://assets.vornway.com/feedback/${ana.id}/${report.body.id}/attachment-1.webp`,
+            ]),
+          );
+        }),
+    );
+
+    testEffect(
+      'keeps the member unlinked in spaces owned by others and leaves their data alone',
+      () =>
+        Effect.gen(function* () {
+          const app = yield* makeTestApp();
+          const ana = yield* signIn(app, 'ana@vornway.test');
+          const bruno = yield* signIn(app, 'bruno@vornway.test');
+          const { id: group } = yield* createGroup(bruno.device);
+          const anaMember = yield* addMember(
+            bruno.device,
+            group,
+            'Ana',
+            ana.id,
+          );
+          const expense = yield* createExpense(bruno.device, group, {
+            paidById: anaMember,
+          });
+
+          const removed = yield* ana.device.delete('/api/users/me');
+
+          expect(removed.status).toBe(200);
+          const members = yield* app.db.query(
+            'select name, "userId" from group_member where id = $1',
+            [anaMember],
+          );
+          expect(members).toEqual([{ name: 'Ana', userId: null }]);
+          const expenseDetail = yield* bruno.device.get(
+            `/api/groups/${group}/expenses/${expense}`,
+          );
+          expect(expenseDetail.status).toBe(200);
+          expect(
+            (yield* bruno.device.get('/api/users/search?query=bruno')).status,
+          ).toBe(200);
+          expect(app.storage.deleted).toEqual([]);
+        }),
     );
   });
 });

@@ -156,5 +156,12 @@
     "status": "Estado",
     "priority": "Prioridad",
     "priorityPlaceholder": "Ej: alta, media, baja"
-  }
+  },
+  "deleteAccountTitle": "ELIMINAR CUENTA",
+  "deleteAccountCopy": "Borra tu cuenta y los espacios que creaste. Esta acción no se puede deshacer.",
+  "deleteAccount": "Eliminar cuenta",
+  "deleteAccountConfirmTitle": "¿Eliminar tu cuenta?",
+  "deleteAccountConfirmCopy": "Se borrarán tu cuenta, tus sesiones y los espacios que creaste con sus gastos. En los espacios de otras personas quedará tu nombre como participante. No se puede deshacer.",
+  "deleteAccountFailed": "No se pudo eliminar la cuenta",
+  "deleteAccountFailedCopy": "Revisa tu conexión e intenta nuevamente."
 }

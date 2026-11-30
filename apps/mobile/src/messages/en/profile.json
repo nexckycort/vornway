@@ -156,5 +156,12 @@
     "status": "Status",
     "priority": "Priority",
     "priorityPlaceholder": "Ex: high, medium, low"
-  }
+  },
+  "deleteAccountTitle": "DELETE ACCOUNT",
+  "deleteAccountCopy": "Delete your account and the spaces you created. This can't be undone.",
+  "deleteAccount": "Delete account",
+  "deleteAccountConfirmTitle": "Delete your account?",
+  "deleteAccountConfirmCopy": "Your account, your sessions and the spaces you created, with their expenses, will be deleted. In other people's spaces your name stays as a participant. This can't be undone.",
+  "deleteAccountFailed": "Couldn't delete the account",
+  "deleteAccountFailedCopy": "Check your connection and try again."
 }

@@ -1,5 +1,6 @@
 import type { ExpoConfig } from 'expo/config';
 import { loadRepoEnv } from './scripts/load-repo-env.ts';
+import { SPLASH } from './src/config/splash.ts';
 
 const EAS_PROJECT_ID = 'e542d974-339e-4cb5-8ff3-25b832567759';
 
@@ -11,8 +12,10 @@ Object.assign(process.env, repoEnv);
 const APP_VARIANT = resolveAppVariant(repoEnv.APP_VARIANT);
 
 const runtimeVersionPolicy =
-  process.env.MOBILE_VERSION_POLICY ??
-  (APP_VARIANT === 'development' ? 'appVersion' : 'fingerprint');
+  APP_VARIANT !== 'development' ||
+  process.env.MOBILE_VERSION_POLICY === 'fingerprint'
+    ? 'fingerprint'
+    : 'appVersion';
 
 const VARIANT_CONFIG = {
   development: {
@@ -69,12 +72,11 @@ const config: ExpoConfig = {
   updates: { url: `https://u.expo.dev/${EAS_PROJECT_ID}` },
   ios: {
     bundleIdentifier: variant.bundleIdentifier,
-    icon: './assets/expo.icon',
   },
   android: {
     package: variant.bundleIdentifier,
     adaptiveIcon: {
-      backgroundColor: '#E6F4FE',
+      backgroundColor: SPLASH.backgroundColor,
       foregroundImage: './assets/images/android-icon-foreground.png',
       backgroundImage: './assets/images/android-icon-background.png',
       monochromeImage: './assets/images/android-icon-monochrome.png',
@@ -93,9 +95,9 @@ const config: ExpoConfig = {
     [
       'expo-splash-screen',
       {
-        backgroundColor: '#208AEF',
+        backgroundColor: SPLASH.backgroundColor,
         image: './assets/images/splash-icon.png',
-        imageWidth: 76,
+        imageWidth: SPLASH.imageWidth,
       },
     ],
   ],

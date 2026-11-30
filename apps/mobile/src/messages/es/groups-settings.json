@@ -72,5 +72,21 @@
   "withoutCategory": "Sin categoría",
   "withoutCategoryCopy": "Los gastos quedarán sin una categoría asignada.",
   "moveToCategoryCopy": "Mueve los gastos a esta categoría",
-  "noMovableCategories": "No hay otra categoría disponible. Puedes dejar los gastos sin categoría."
+  "noMovableCategories": "No hay otra categoría disponible. Puedes dejar los gastos sin categoría.",
+  "exportShareTitle": "Exportación de {name}",
+  "createCategoryFailed": "No se pudo crear la categoría",
+  "updateCategoryFailed": "No se pudo actualizar la categoría",
+  "deleteCategoryConfirm": "¿Quieres eliminar {name}?",
+  "categoryIcons": {
+    "food": "Comida",
+    "transport": "Transporte",
+    "hotel": "Alojamiento",
+    "party": "Entretenimiento",
+    "activities": "Actividades",
+    "shopping": "Compras",
+    "travel": "Viaje",
+    "work": "Trabajo",
+    "bank": "Banco",
+    "gift": "Regalos"
+  }
 }

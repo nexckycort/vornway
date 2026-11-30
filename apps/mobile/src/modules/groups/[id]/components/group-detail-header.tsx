@@ -1,47 +1,27 @@
 import {
-  Ionicons,
-  type IoniconsIconName,
-} from '@react-native-vector-icons/ionicons';
+  Add01Icon,
+  ArrowLeftIcon,
+  ArrowUpRightIcon,
+  BarChartIcon,
+  InformationCircleIcon,
+  MoreHorizontalIcon,
+  QrCodeIcon,
+} from '@hugeicons/core-free-icons';
+import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react-native';
+import type { ApiSuccess } from '@vornway/api-client';
 import { Image } from 'expo-image';
-import { StyleSheet, View } from 'react-native';
-import { Button } from '@/components/ui/button';
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { Text } from '@/components/ui/text';
+import { formatCurrency, useI18n } from '@/lib/i18n';
+import { colors, radii } from '@/theme';
 
-type Member = {
-  id: string;
-  name: string;
-  image?: string | null;
-};
-
-type Balance = {
-  memberId: string;
-  name: string;
-  isCurrentUser?: boolean;
-  balances: Record<string, number>;
-};
-
-export type GroupDetailHeaderData = {
-  name: string;
-  description?: string | null;
-  imageUrl?: string | null;
-  inviteCode?: string | null;
-  type?: string | null;
-  participantCount?: number;
-  members?: Member[];
-  totals?: Record<string, number>;
-  memberBalances?: Balance[];
-};
-
-type Props = {
-  group: GroupDetailHeaderData;
-  onBack: () => void;
-  onOpenQr: () => void;
-  onCreateExpense: () => void;
-  onOpenReports: () => void;
-  onOpenSettings: () => void;
-  onOpenParticipants: () => void;
-  onSettle: () => void;
-};
+type Group = ApiSuccess<'groups', 'get'>;
 
 const currencyFlags: Record<string, string> = {
   COP: '🇨🇴',
@@ -52,174 +32,168 @@ const currencyFlags: Record<string, string> = {
   BRL: '🇧🇷',
 };
 
-function formatMoney(currency: string, amount: number) {
-  return new Intl.NumberFormat('es-CO', {
-    style: 'currency',
-    currency,
-    maximumFractionDigits: 2,
-  }).format(Math.abs(amount));
-}
-
-function initials(name: string) {
-  return (
-    name
-      .trim()
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((part) => part[0])
-      .join('')
-      .toUpperCase() || '?'
-  );
-}
+const cardSurface = '#2C2226';
 
 export function GroupDetailHeader({
   group,
   onBack,
   onOpenQr,
   onCreateExpense,
+  onSettle,
   onOpenReports,
   onOpenSettings,
-  onOpenParticipants,
-  onSettle,
-}: Props) {
+}: {
+  group: Group;
+  onBack: () => void;
+  onOpenQr: () => void;
+  onCreateExpense: () => void;
+  onSettle: () => void;
+  onOpenReports: () => void;
+  onOpenSettings: () => void;
+}) {
+  const { locale, t } = useI18n();
+  const { width } = useWindowDimensions();
   const isPersonal = group.type === 'personal';
-  const totals = group.totals ?? {};
-  const balances = group.memberBalances ?? [];
-  const currencies =
-    Object.keys(totals).length > 0 ? Object.keys(totals) : ['COP'];
-  const currentBalance = balances.find((member) => member.isCurrentUser);
+  const balances =
+    group.memberBalances.find((member) => member.isCurrentUser)?.balances ?? {};
+  const currencies = Array.from(
+    new Set([...Object.keys(group.totals), ...Object.keys(balances)]),
+  );
+  const visibleCurrencies = currencies.length > 0 ? currencies : ['COP'];
+  const isMultiCurrency = visibleCurrencies.length > 1;
+  const cardWidth = isMultiCurrency ? width - 64 : undefined;
+
+  const cards = visibleCurrencies.map((currency) => {
+    const balance = balances[currency] ?? 0;
+    const hasBalance = Math.abs(balance) >= 0.01;
+    return (
+      <View
+        key={currency}
+        style={[
+          styles.totalCard,
+          hasBalance ? null : styles.totalCardCentered,
+          cardWidth ? { width: cardWidth } : null,
+        ]}
+      >
+        <View style={styles.currencyLabel}>
+          <Text style={styles.flag}>{currencyFlags[currency] ?? '💱'}</Text>
+          <Text style={styles.currency}>{currency}</Text>
+        </View>
+        <Text style={styles.totalLabel}>{t('groups.header.totalSpent')}</Text>
+        <Text numberOfLines={1} style={styles.total}>
+          {formatCurrency(
+            currency,
+            Math.abs(group.totals[currency] ?? 0),
+            locale,
+          )}
+        </Text>
+        {hasBalance ? (
+          <Text style={styles.balance}>
+            {balance > 0
+              ? t('groups.header.theyOweYou')
+              : t('groups.header.youOwe')}{' '}
+            <Text style={balance > 0 ? styles.owed : styles.owing}>
+              {formatCurrency(currency, Math.abs(balance), locale)}
+            </Text>
+          </Text>
+        ) : null}
+      </View>
+    );
+  });
 
   return (
     <View style={styles.header}>
       <View style={styles.titleRow}>
-        <Button
-          accessibilityLabel="Volver"
+        <Pressable
+          accessibilityLabel={t('common.back')}
+          accessibilityRole="button"
           onPress={onBack}
-          size="icon"
-          variant="ghost"
-          style={styles.iconButton}
+          style={styles.backButton}
         >
-          <Ionicons name="arrow-back" size={20} color="#FFFFFF" />
-        </Button>
-        {group.imageUrl ? (
-          <Image source={{ uri: group.imageUrl }} style={styles.groupImage} />
-        ) : null}
+          <HugeiconsIcon icon={ArrowLeftIcon} size={16} color="#FFFFFF" />
+        </Pressable>
         <View style={styles.titleCopy}>
-          <Text numberOfLines={1} style={styles.groupName}>
-            {group.name}
-          </Text>
-          <Text numberOfLines={1} style={styles.description}>
-            {group.description ? `· ${group.description}` : ''}
-          </Text>
+          <View style={styles.nameRow}>
+            {group.imageUrl ? (
+              <Image
+                source={{ uri: group.imageUrl }}
+                style={styles.groupImage}
+              />
+            ) : null}
+            <Text numberOfLines={1} style={styles.groupName}>
+              {group.name}
+            </Text>
+          </View>
+          {group.description ? (
+            <Text numberOfLines={1} style={styles.description}>
+              {` · ${group.description}`}
+            </Text>
+          ) : null}
         </View>
-        {!isPersonal ? (
-          <Button
-            accessibilityLabel="Código QR de invitación"
+        {isPersonal ? null : (
+          <Pressable
+            accessibilityLabel={t('groups.header.qrAria')}
+            accessibilityRole="button"
             onPress={onOpenQr}
-            size="icon"
-            variant="ghost"
-            style={styles.iconButton}
+            style={styles.qrButton}
           >
-            <Ionicons name="qr-code-outline" size={22} color="#FFFFFF" />
-          </Button>
-        ) : null}
+            <HugeiconsIcon icon={QrCodeIcon} size={24} color="#FFFFFF" />
+          </Pressable>
+        )}
       </View>
 
-      <View style={styles.currencyRow}>
-        {currencies.map((currency) => {
-          const total = totals[currency] ?? 0;
-          const balance = currentBalance?.balances[currency] ?? 0;
-          return (
-            <View key={currency} style={styles.totalCard}>
-              <View style={styles.currencyLabel}>
-                <Text style={styles.flag}>
-                  {currencyFlags[currency] ?? '💱'}
-                </Text>
-                <Text style={styles.currency}>{currency}</Text>
-              </View>
-              <Text style={styles.totalLabel}>Total gastado</Text>
-              <Text style={styles.total}>{formatMoney(currency, total)}</Text>
-              {Math.abs(balance) >= 0.01 ? (
-                <Text style={styles.balance}>
-                  {balance > 0 ? 'Te deben' : 'Debes'}{' '}
-                  {formatMoney(currency, balance)}
-                </Text>
-              ) : null}
-            </View>
-          );
-        })}
-      </View>
+      {isMultiCurrency ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          snapToInterval={(cardWidth ?? 0) + 12}
+          decelerationRate="fast"
+          contentContainerStyle={styles.cardsRow}
+          style={styles.cardsScroller}
+        >
+          {cards}
+        </ScrollView>
+      ) : (
+        cards
+      )}
+      {isMultiCurrency ? (
+        <View style={styles.hint}>
+          <Text style={styles.hintText}>
+            {t('groups.header.multiCurrencyHint')}
+          </Text>
+          <HugeiconsIcon
+            icon={InformationCircleIcon}
+            size={16}
+            color="#FFFFFF"
+          />
+        </View>
+      ) : null}
 
       <View style={styles.actions}>
         <HeaderAction
-          icon="add"
-          label="Agregar gasto"
+          icon={Add01Icon}
+          label={t('groups.actions.createExpense')}
           onPress={onCreateExpense}
-          primary
+          tone="primary"
         />
-        {!isPersonal ? (
+        {isPersonal ? null : (
           <HeaderAction
-            icon="arrow-up-right-box"
-            label="Liquidar"
+            icon={ArrowUpRightIcon}
+            label={t('groups.actions.settle')}
             onPress={onSettle}
           />
-        ) : null}
+        )}
         <HeaderAction
-          icon="bar-chart-outline"
-          label="Reportes"
+          icon={BarChartIcon}
+          label={t('groups.actions.reports')}
           onPress={onOpenReports}
         />
         <HeaderAction
-          icon="ellipsis-horizontal"
-          label="Más"
+          icon={MoreHorizontalIcon}
+          label={t('groups.actions.settings')}
           onPress={onOpenSettings}
         />
       </View>
-
-      {!isPersonal ? (
-        <View style={styles.participantsSection}>
-          <View style={styles.participantsTitleRow}>
-            <Button
-              variant="ghost"
-              onPress={onOpenParticipants}
-              style={styles.participantsButton}
-            >
-              <Text style={styles.participantsTitle}>Participantes</Text>
-              <Ionicons name="chevron-forward" size={16} color="#94A3B8" />
-            </Button>
-            <Text style={styles.memberCount}>
-              {group.participantCount ?? 0} miembros
-            </Text>
-          </View>
-          <View style={styles.membersRow}>
-            <Button
-              variant="ghost"
-              onPress={onOpenParticipants}
-              style={styles.memberItem}
-            >
-              <View style={styles.addMember}>
-                <Ionicons name="add" size={18} color="#94A3B8" />
-              </View>
-              <Text style={styles.memberName}>Agregar</Text>
-            </Button>
-            {(group.members ?? []).slice(0, 6).map((member) => (
-              <View key={member.id} style={styles.memberItem}>
-                {member.image ? (
-                  <Image source={{ uri: member.image }} style={styles.avatar} />
-                ) : (
-                  <View style={styles.avatarFallback}>
-                    <Text style={styles.initials}>{initials(member.name)}</Text>
-                  </View>
-                )}
-                <Text numberOfLines={1} style={styles.memberName}>
-                  {member.name}
-                </Text>
-              </View>
-            ))}
-          </View>
-        </View>
-      ) : null}
     </View>
   );
 }
@@ -228,122 +202,140 @@ function HeaderAction({
   icon,
   label,
   onPress,
-  primary = false,
+  tone = 'surface',
 }: {
-  icon: IoniconsIconName;
+  icon: IconSvgElement;
   label: string;
   onPress: () => void;
-  primary?: boolean;
+  tone?: 'primary' | 'surface';
 }) {
   return (
-    <Button variant="ghost" onPress={onPress} style={styles.action}>
-      <View style={[styles.actionIcon, primary && styles.primaryActionIcon]}>
-        <Ionicons name={icon} size={19} color="#FFFFFF" />
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={styles.action}
+    >
+      <View style={[styles.actionIcon, actionToneStyles[tone]]}>
+        <HugeiconsIcon icon={icon} size={20} color="#FFFFFF" />
       </View>
       <Text numberOfLines={1} style={styles.actionLabel}>
         {label}
       </Text>
-    </Button>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   header: {
     backgroundColor: '#100B0C',
-    paddingHorizontal: 16,
-    paddingTop: 12,
     paddingBottom: 16,
-    gap: 12,
+    paddingHorizontal: 16,
+    paddingTop: 20,
   },
-  titleRow: { alignItems: 'center', flexDirection: 'row', gap: 10 },
-  iconButton: {
+  titleRow: {
+    alignItems: 'flex-start',
+    flexDirection: 'row',
+    gap: 12,
+    marginBottom: 12,
+  },
+  backButton: {
+    alignItems: 'center',
     backgroundColor: 'rgba(255,255,255,0.1)',
-    borderRadius: 20,
+    borderRadius: radii.full,
+    height: 36,
+    justifyContent: 'center',
+    width: 36,
+  },
+  qrButton: {
+    alignItems: 'center',
+    backgroundColor: 'rgba(255,255,255,0.1)',
+    borderRadius: radii.full,
     height: 40,
+    justifyContent: 'center',
     width: 40,
   },
-  groupImage: { borderRadius: 14, height: 44, width: 44 },
-  titleCopy: { flex: 1, gap: 2 },
-  groupName: { color: '#FFFFFF', fontSize: 20, fontWeight: '600' },
-  description: { color: 'rgba(255,255,255,0.55)', fontSize: 13 },
-  currencyRow: { flexDirection: 'row', gap: 12 },
-  totalCard: {
-    backgroundColor: '#2C2226',
-    borderRadius: 24,
-    flex: 1,
-    minHeight: 126,
-    padding: 16,
+  titleCopy: { flex: 1, minWidth: 0 },
+  nameRow: { alignItems: 'center', flexDirection: 'row', gap: 12 },
+  groupImage: { borderRadius: 18, height: 44, width: 44 },
+  groupName: {
+    color: '#FFFFFF',
+    flexShrink: 1,
+    fontSize: 20,
+    fontWeight: '600',
+    lineHeight: 28,
   },
-  currencyLabel: { alignItems: 'center', flexDirection: 'row', gap: 6 },
-  flag: { fontSize: 16 },
+  description: {
+    color: 'rgba(255,255,255,0.55)',
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  cardsScroller: { marginHorizontal: -16 },
+  cardsRow: { gap: 12, paddingHorizontal: 16 },
+  totalCard: {
+    backgroundColor: cardSurface,
+    borderRadius: 24,
+    boxShadow: '0 18px 35px rgba(0, 0, 0, 0.18)',
+    marginBottom: 8,
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+  },
+  totalCardCentered: { justifyContent: 'center', minHeight: 126 },
+  currencyLabel: { alignItems: 'center', flexDirection: 'row', gap: 8 },
+  flag: { fontSize: 16, lineHeight: 20 },
   currency: {
     color: 'rgba(255,255,255,0.85)',
     fontSize: 14,
-    fontWeight: '600',
+    fontWeight: '500',
   },
-  totalLabel: { color: 'rgba(255,255,255,0.8)', fontSize: 11, marginTop: 14 },
-  total: { color: '#FFFFFF', fontSize: 22, fontWeight: '600', marginTop: 3 },
-  balance: { color: '#86EFAC', fontSize: 11, marginTop: 10 },
-  actions: { flexDirection: 'row', gap: 6 },
-  action: { flex: 1, minWidth: 0, paddingHorizontal: 2 },
+  totalLabel: {
+    color: 'rgba(255,255,255,0.8)',
+    fontSize: 12,
+    marginTop: 12,
+  },
+  total: {
+    color: '#FFFFFF',
+    fontSize: 24,
+    fontWeight: '600',
+    letterSpacing: -0.4,
+    lineHeight: 32,
+    marginTop: 8,
+  },
+  balance: {
+    color: 'rgba(255,255,255,0.85)',
+    fontSize: 12,
+    marginTop: 16,
+  },
+  owed: { color: '#34D399', fontWeight: '600' },
+  owing: { color: '#FF4D6A', fontWeight: '600' },
+  hint: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 8,
+    marginTop: 4,
+  },
+  hintText: { color: 'rgba(255,255,255,0.85)', flexShrink: 1, fontSize: 10 },
+  actions: { flexDirection: 'row', gap: 8, marginTop: 10 },
+  action: { alignItems: 'center', flex: 1, gap: 4, minWidth: 0 },
   actionIcon: {
     alignItems: 'center',
-    backgroundColor: '#2C2226',
-    borderRadius: 12,
+    borderRadius: 14,
     height: 36,
     justifyContent: 'center',
     width: '100%',
   },
-  primaryActionIcon: { backgroundColor: '#DE034D' },
   actionLabel: {
     color: 'rgba(255,255,255,0.85)',
-    fontSize: 10,
-    marginTop: 4,
+    fontSize: 11,
+    fontWeight: '500',
     textAlign: 'center',
   },
-  participantsSection: { gap: 8, marginTop: 2 },
-  participantsTitleRow: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+});
+
+const actionToneStyles = StyleSheet.create({
+  primary: {
+    backgroundColor: colors.primary,
+    boxShadow: '0 8px 18px rgba(222, 3, 77, 0.2)',
   },
-  participantsButton: { gap: 2, paddingHorizontal: 0 },
-  participantsTitle: { color: '#FFFFFF', fontSize: 14, fontWeight: '600' },
-  memberCount: { color: 'rgba(255,255,255,0.55)', fontSize: 11 },
-  membersRow: { flexDirection: 'row', gap: 10, overflow: 'hidden' },
-  memberItem: { alignItems: 'center', minWidth: 54, paddingHorizontal: 0 },
-  addMember: {
-    alignItems: 'center',
-    borderColor: '#D1D5DB',
-    borderRadius: 24,
-    borderStyle: 'dashed',
-    borderWidth: 2,
-    height: 44,
-    justifyContent: 'center',
-    width: 44,
-  },
-  avatar: {
-    borderColor: '#E5E7EB',
-    borderRadius: 22,
-    borderWidth: 1,
-    height: 44,
-    width: 44,
-  },
-  avatarFallback: {
-    alignItems: 'center',
-    backgroundColor: '#F8FAFC',
-    borderColor: '#E5E7EB',
-    borderRadius: 22,
-    borderWidth: 1,
-    height: 44,
-    justifyContent: 'center',
-    width: 44,
-  },
-  initials: { color: '#132238', fontSize: 13, fontWeight: '600' },
-  memberName: {
-    color: 'rgba(255,255,255,0.65)',
-    fontSize: 10,
-    marginTop: 3,
-    maxWidth: 54,
-  },
+  surface: { backgroundColor: cardSurface },
 });

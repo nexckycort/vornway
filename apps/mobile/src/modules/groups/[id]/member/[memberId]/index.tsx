@@ -1,19 +1,17 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import type { ApiSuccess } from '@vornway/api-client';
-import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Input } from '@/components/ui/input';
-import { Screen, ScreenHeader } from '@/components/ui/screen';
 import { Spinner } from '@/components/ui/spinner';
 import { Text } from '@/components/ui/text';
 import { api } from '@/lib/api';
+import { formatCurrency, type MessageKey, useI18n } from '@/lib/i18n';
 import { toDayBoundary } from '@/modules/groups/date-boundary';
-
-type Expense = ApiSuccess<'groups', 'listMemberExpenses'>['data'][number];
+import { colors } from '@/theme';
+import { MemberAvatar } from '../../components/member-avatar';
+import { PageLayout, pageStyles } from '../../components/page-layout';
+import { MemberExpenseRow } from './member-expense-row';
 
 export default function GroupMemberExpensesScreen() {
   const { id, memberId, categoryId, categoryName, uncategorized } =
@@ -24,7 +22,8 @@ export default function GroupMemberExpensesScreen() {
       categoryName?: string;
       uncategorized?: string;
     }>();
-  const router = useRouter();
+  const { push, replace } = useRouter();
+  const { locale, t } = useI18n();
   const [paidOnly, setPaidOnly] = useState(false);
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
@@ -51,19 +50,40 @@ export default function GroupMemberExpensesScreen() {
   const member = groupQuery.data?.members.find((item) => item.id === memberId);
   const summary = expensesQuery.data?.pages[0]?.summary;
   const expenses = expensesQuery.data?.pages.flatMap((page) => page.data) ?? [];
+  const summaryEntries = Object.entries(summary?.spentByCurrency ?? {}).sort(
+    ([left], [right]) => left.localeCompare(right),
+  );
+  const paidEntries = paidOnly
+    ? Object.entries(summary?.grossPaidByCurrency ?? {}).sort(
+        ([left], [right]) => left.localeCompare(right),
+      )
+    : [];
+  const scope = filterScope(paidOnly, categoryName, Boolean(start && end));
+  const category = categoryName ?? '';
+  const openExpense = (expenseId: string) =>
+    push(`/groups/${id}/expense/${expenseId}` as never);
+
   return (
-    <Screen>
-      <ScreenHeader
-        title={member?.name ?? 'Participante'}
-        onBack={() =>
-          router.replace({
-            pathname: '/groups/[id]/reports',
-            params: { id, tab: 'totales' },
-          } as never)
-        }
-      />
+    <PageLayout
+      title={
+        member
+          ? categoryName
+            ? t('groups.detail.memberCategoryExpensesTitle', {
+                name: member.name,
+                category,
+              })
+            : t('groups.detail.memberExpensesTitle', { name: member.name })
+          : t('groups.detail.participantExpensesTitle')
+      }
+      onBack={() =>
+        replace({
+          pathname: '/groups/[id]/reports',
+          params: { id, tab: 'totales' },
+        } as never)
+      }
+    >
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[pageStyles.content, styles.content]}
         onMomentumScrollEnd={(event) => {
           const { layoutMeasurement, contentOffset, contentSize } =
             event.nativeEvent;
@@ -77,179 +97,330 @@ export default function GroupMemberExpensesScreen() {
           }
         }}
       >
-        {groupQuery.isLoading || expensesQuery.isLoading ? (
-          <Spinner color="#DE034D" />
-        ) : member ? (
+        {groupQuery.isLoading ? (
+          <View style={styles.card}>
+            <Text style={pageStyles.muted}>
+              {t('groups.detail.memberLoading')}
+            </Text>
+          </View>
+        ) : null}
+        {!groupQuery.isLoading && !member ? (
+          <View style={styles.warning}>
+            <Text style={styles.warningText}>
+              {t('groups.detail.memberMissing')}
+            </Text>
+          </View>
+        ) : null}
+        {member ? (
           <>
-            <Card style={styles.card}>
-              <View style={styles.memberHeader}>
-                {member.image ? (
-                  <Image
-                    source={{ uri: member.image }}
-                    style={styles.avatar}
-                    contentFit="cover"
-                  />
-                ) : (
-                  <View style={styles.avatarFallback}>
-                    <Text style={styles.avatarText}>
-                      {toInitials(member.name)}
-                    </Text>
-                  </View>
-                )}
-                <View style={styles.memberCopy}>
-                  <Text style={styles.title}>
+            <View style={styles.card}>
+              <View style={styles.identity}>
+                <MemberAvatar name={member.name} image={member.image} />
+                <View style={styles.identityCopy}>
+                  <Text numberOfLines={1} style={styles.name}>
                     {member.name}
-                    {member.isCurrentUser ? ' · Tú' : ''}
+                    {member.isCurrentUser ? (
+                      <Text style={styles.you}> {t('groups.detail.you')}</Text>
+                    ) : null}
                   </Text>
-                  <Text style={styles.copy}>
-                    {member.email ?? 'Participante sin correo'}
+                  <Text numberOfLines={1} style={styles.small}>
+                    {member.email ?? t('groups.detail.unlinked')}
                   </Text>
                 </View>
               </View>
+              <Text style={styles.filterCopy}>
+                {t(filterCopyKeys[scope], {
+                  category: category.toLowerCase(),
+                })}
+              </Text>
+            </View>
+
+            <View style={styles.card}>
               <Text style={styles.sectionTitle}>
-                Resumen{categoryName ? ` · ${categoryName}` : ''}
+                {t('groups.detail.memberSummaryTitle')}
               </Text>
-              <Text style={styles.copy}>
-                {paidOnly
-                  ? 'Gastos pagados por este participante.'
-                  : 'Gastos relacionados con este participante.'}
+              <Text style={[styles.small, styles.sectionHint]}>
+                {t(
+                  paidOnly
+                    ? 'groups.detail.memberSummaryPaidCopy'
+                    : 'groups.detail.memberSummaryRelatedCopy',
+                )}
               </Text>
-              {Object.entries(summary?.spentByCurrency ?? {}).map(
-                ([currency, value]) => (
-                  <Text key={`spent-${currency}`} style={styles.copy}>
-                    {paidOnly ? 'Parte: ' : 'Gastado: '}
-                    {value} {currency}
-                  </Text>
-                ),
-              )}
-              {Object.entries(summary?.grossPaidByCurrency ?? {}).map(
-                ([currency, value]) => (
-                  <Text key={`paid-${currency}`} style={styles.copy}>
-                    Pagado: {value} {currency}
-                  </Text>
-                ),
-              )}
-              {Object.keys(summary?.spentByCurrency ?? {}).length === 0 &&
-              Object.keys(summary?.grossPaidByCurrency ?? {}).length === 0 ? (
-                <Text style={styles.copy}>
-                  No hay resumen para estos filtros.
-                </Text>
-              ) : null}
-            </Card>
-            <Card style={styles.card}>
-              <Text style={styles.title}>Gastos</Text>
-              <Button
-                variant={paidOnly ? 'default' : 'outline'}
-                onPress={() => setPaidOnly((current) => !current)}
-              >
-                <Text style={paidOnly ? styles.buttonText : styles.outlineText}>
-                  Solo gastos pagados
-                </Text>
-              </Button>
-              <Input
-                value={startDate}
-                onChangeText={setStartDate}
-                placeholder="Desde (AAAA-MM-DD)"
-              />
-              <Input
-                value={endDate}
-                onChangeText={setEndDate}
-                placeholder="Hasta (AAAA-MM-DD)"
-              />
-              <Button
-                variant="ghost"
-                onPress={() => {
-                  setPaidOnly(false);
-                  setStartDate('');
-                  setEndDate('');
-                }}
-              >
-                <Text style={styles.outlineText}>Limpiar filtros</Text>
-              </Button>
-              {expenses.length === 0 ? (
-                <Text style={styles.copy}>
-                  No hay gastos para este participante.
-                </Text>
-              ) : (
-                expenses.map((expense) => (
-                  <Button
-                    key={expense.id}
-                    variant="ghost"
-                    onPress={() =>
-                      router.push(
-                        `/groups/${id}/expense/${expense.id}` as never,
-                      )
-                    }
-                  >
-                    <Text style={styles.copy}>
-                      {expense.description} · {expense.amount}{' '}
-                      {expense.currency}
-                      {expense.category?.name
-                        ? ` · ${expense.category.name}`
-                        : ''}
-                    </Text>
-                    {expenseDetails(expense, memberId).map((detail) => (
-                      <Text key={detail} style={styles.detailCopy}>
-                        {detail}
+              {summaryEntries.length > 0 || paidEntries.length > 0 ? (
+                <View style={styles.tiles}>
+                  {summaryEntries.map(([currency, amount]) => (
+                    <View key={`share-${currency}`} style={styles.tile}>
+                      <Text style={styles.tileLabel}>
+                        {t(
+                          paidOnly
+                            ? 'groups.detail.memberShareInCurrency'
+                            : 'groups.detail.memberTotalInCurrency',
+                          { currency },
+                        )}
                       </Text>
-                    ))}
-                  </Button>
-                ))
+                      <Text style={styles.tileValue}>
+                        {formatCurrency(currency, amount, locale)}
+                      </Text>
+                    </View>
+                  ))}
+                  {paidEntries.map(([currency, amount]) => (
+                    <View
+                      key={`paid-${currency}`}
+                      style={[styles.tile, styles.paidTile]}
+                    >
+                      <Text style={styles.tileLabel}>
+                        {t('groups.detail.memberTotalPaidInCurrency', {
+                          currency,
+                        })}
+                      </Text>
+                      <Text style={styles.tileValue}>
+                        {formatCurrency(currency, amount, locale)}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              ) : (
+                <View style={[styles.tile, styles.tiles]}>
+                  <Text style={pageStyles.muted}>
+                    {t('groups.detail.memberNoSummary')}
+                  </Text>
+                </View>
               )}
-              {expensesQuery.isFetchingNextPage ? (
-                <Spinner color="#DE034D" />
+            </View>
+
+            <View style={styles.card}>
+              <View style={styles.listHeader}>
+                <View style={styles.identityCopy}>
+                  <Text style={styles.sectionTitle}>
+                    {t(listTitleKeys[scope], { category })}
+                  </Text>
+                  <Text style={[styles.small, styles.sectionHint]}>
+                    {t(listHintKeys[scope])}
+                  </Text>
+                </View>
+                <Text style={styles.count}>
+                  {t('groups.detail.memberExpenseCount', {
+                    count: expenses.length,
+                  })}
+                </Text>
+              </View>
+              <View style={styles.filters}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: paidOnly }}
+                  onPress={() => setPaidOnly((current) => !current)}
+                  style={[styles.chip, paidOnly ? styles.chipActive : null]}
+                >
+                  <Text
+                    style={[
+                      styles.chipText,
+                      paidOnly ? styles.chipTextActive : null,
+                    ]}
+                  >
+                    {t('groups.detail.memberPaidOnlyToggle')}
+                  </Text>
+                </Pressable>
+                <View style={styles.dates}>
+                  <Input
+                    value={startDate}
+                    onChangeText={setStartDate}
+                    placeholder={t('groups.detail.memberFromDate')}
+                    style={styles.dateInput}
+                  />
+                  <Input
+                    value={endDate}
+                    onChangeText={setEndDate}
+                    placeholder={t('groups.detail.memberToDate')}
+                    style={styles.dateInput}
+                  />
+                </View>
+                {paidOnly || startDate || endDate ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => {
+                      setPaidOnly(false);
+                      setStartDate('');
+                      setEndDate('');
+                    }}
+                  >
+                    <Text style={styles.clear}>
+                      {t('groups.detail.memberClearFilters')}
+                    </Text>
+                  </Pressable>
+                ) : null}
+              </View>
+              {expensesQuery.isLoading ? (
+                <Spinner color={colors.primary} />
               ) : null}
-            </Card>
+              {!expensesQuery.isLoading && expenses.length === 0 ? (
+                <View style={[styles.tile, styles.empty]}>
+                  <Text style={styles.emptyTitle}>
+                    {t('groups.detail.memberEmptyTitle')}
+                  </Text>
+                  <Text style={[styles.small, styles.emptyCopy]}>
+                    {t(emptyCopyKeys[scope])}
+                  </Text>
+                </View>
+              ) : null}
+              <View style={styles.rows}>
+                {expenses.map((expense) => (
+                  <MemberExpenseRow
+                    key={expense.id}
+                    expense={expense}
+                    memberId={memberId ?? ''}
+                    onOpen={openExpense}
+                  />
+                ))}
+              </View>
+              {expensesQuery.isFetchingNextPage ? (
+                <Text style={styles.loadingMore}>
+                  {t('groups.detail.loadingMore')}
+                </Text>
+              ) : null}
+            </View>
           </>
-        ) : (
-          <Card style={styles.card}>
-            <Text style={styles.copy}>Participante no encontrado.</Text>
-          </Card>
-        )}
+        ) : null}
       </ScrollView>
-    </Screen>
+    </PageLayout>
   );
 }
+
+type Scope =
+  | 'paidCategory'
+  | 'paidRange'
+  | 'paid'
+  | 'relatedCategory'
+  | 'relatedRange'
+  | 'related';
+
+function filterScope(
+  paidOnly: boolean,
+  categoryName: string | undefined,
+  hasRange: boolean,
+): Scope {
+  const prefix = paidOnly ? 'paid' : 'related';
+  if (categoryName) return `${prefix}Category`;
+  if (hasRange) return `${prefix}Range`;
+  return prefix;
+}
+
+const filterCopyKeys: Record<Scope, MessageKey> = {
+  paidCategory: 'groups.detail.memberFilterPaidCategoryCopy',
+  paidRange: 'groups.detail.memberFilterPaidRangeCopy',
+  paid: 'groups.detail.memberFilterPaidCopy',
+  relatedCategory: 'groups.detail.memberFilterRelatedCategoryCopy',
+  relatedRange: 'groups.detail.memberFilterRelatedRangeCopy',
+  related: 'groups.detail.memberFilterRelatedCopy',
+};
+
+const listTitleKeys: Record<Scope, MessageKey> = {
+  paidCategory: 'groups.detail.memberPaidExpensesInCategory',
+  paidRange: 'groups.detail.memberPaidExpenses',
+  paid: 'groups.detail.memberPaidExpenses',
+  relatedCategory: 'groups.detail.memberCategoryExpenses',
+  relatedRange: 'groups.detail.memberRelatedExpenses',
+  related: 'groups.detail.memberRelatedExpenses',
+};
+
+const listHintKeys: Record<Scope, MessageKey> = {
+  paidCategory: 'groups.detail.memberPaidCategoryHint',
+  paidRange: 'groups.detail.memberPaidRangeHint',
+  paid: 'groups.detail.memberPaidHint',
+  relatedCategory: 'groups.detail.memberCategoryHint',
+  relatedRange: 'groups.detail.memberRangeHint',
+  related: 'groups.detail.memberRelatedHint',
+};
+
+const emptyCopyKeys: Record<Scope, MessageKey> = {
+  paidCategory: 'groups.detail.memberEmptyPaidCategoryCopy',
+  paidRange: 'groups.detail.memberEmptyPaidRangeCopy',
+  paid: 'groups.detail.memberEmptyPaidCopy',
+  relatedCategory: 'groups.detail.memberEmptyRelatedCategoryCopy',
+  relatedRange: 'groups.detail.memberEmptyRelatedRangeCopy',
+  related: 'groups.detail.memberEmptyRelatedCopy',
+};
+
 const styles = StyleSheet.create({
-  content: { gap: 12, padding: 16, paddingBottom: 152 },
-  card: { gap: 12, padding: 20 },
-  memberHeader: { alignItems: 'center', flexDirection: 'row', gap: 12 },
-  memberCopy: { flex: 1, gap: 2 },
-  avatar: { borderRadius: 24, height: 48, width: 48 },
-  avatarFallback: {
-    alignItems: 'center',
-    backgroundColor: '#F3F4F6',
-    borderRadius: 24,
-    height: 48,
-    justifyContent: 'center',
-    width: 48,
+  content: { gap: 16, paddingBottom: 152 },
+  card: {
+    backgroundColor: colors.card,
+    borderColor: colors.border,
+    borderRadius: 28,
+    borderWidth: 1,
+    boxShadow: '0 8px 24px rgba(15, 23, 42, 0.04)',
+    padding: 16,
   },
-  avatarText: { color: '#132238', fontSize: 14, fontWeight: '600' },
-  sectionTitle: { color: '#0F172A', fontSize: 15, fontWeight: '600' },
-  title: { color: '#0F172A', fontSize: 18, fontWeight: '600' },
-  copy: { color: '#64748B', fontSize: 14, lineHeight: 20 },
-  detailCopy: { color: '#94A3B8', fontSize: 12, lineHeight: 17 },
-  buttonText: { color: '#FFFFFF', fontSize: 13, fontWeight: '600' },
-  outlineText: { color: '#0F172A', fontSize: 13, fontWeight: '600' },
+  identity: { alignItems: 'center', flexDirection: 'row', gap: 12 },
+  identityCopy: { flex: 1, minWidth: 0 },
+  name: { color: colors.heading, fontSize: 16, fontWeight: '600' },
+  you: { color: colors.subtle, fontSize: 12, fontWeight: '400' },
+  small: { color: colors.muted, fontSize: 12 },
+  filterCopy: {
+    backgroundColor: colors.surface,
+    borderRadius: 18,
+    color: colors.muted,
+    fontSize: 12,
+    marginTop: 16,
+    overflow: 'hidden',
+    padding: 12,
+  },
+  warning: {
+    backgroundColor: '#FFFBEB',
+    borderColor: '#FDE68A',
+    borderRadius: 18,
+    borderWidth: 1,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  warningText: { color: '#B45309', fontSize: 14 },
+  sectionTitle: { color: colors.heading, fontSize: 14, fontWeight: '600' },
+  sectionHint: { marginTop: 4 },
+  tiles: { gap: 12, marginTop: 16 },
+  tile: {
+    backgroundColor: colors.surface,
+    borderRadius: 18,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  paidTile: { backgroundColor: '#EEF6FF' },
+  tileLabel: { color: colors.muted, fontSize: 12, fontWeight: '500' },
+  tileValue: {
+    color: colors.heading,
+    fontSize: 18,
+    fontWeight: '600',
+    marginTop: 4,
+  },
+  listHeader: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 12,
+    marginBottom: 16,
+  },
+  count: { color: colors.subtle, fontSize: 12 },
+  filters: { gap: 12, marginBottom: 16 },
+  chip: {
+    alignSelf: 'flex-start',
+    backgroundColor: colors.card,
+    borderColor: '#CBD5E1',
+    borderRadius: 999,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  chipActive: { backgroundColor: colors.heading, borderColor: colors.heading },
+  chipText: { color: '#475569', fontSize: 12, fontWeight: '500' },
+  chipTextActive: { color: '#FFFFFF' },
+  dates: { flexDirection: 'row', gap: 8 },
+  dateInput: { flex: 1, fontSize: 13 },
+  clear: { color: colors.primary, fontSize: 12, fontWeight: '500' },
+  empty: { alignItems: 'center', paddingVertical: 24 },
+  emptyTitle: { color: colors.heading, fontSize: 14, fontWeight: '500' },
+  emptyCopy: { marginTop: 4, textAlign: 'center' },
+  rows: { gap: 12 },
+  loadingMore: {
+    color: colors.muted,
+    fontSize: 14,
+    marginTop: 8,
+    textAlign: 'center',
+  },
 });
-
-function toInitials(name: string) {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return '??';
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0] ?? ''}${parts[1][0] ?? ''}`.toUpperCase();
-}
-
-function expenseDetails(expense: Expense, memberId: string) {
-  const paidAmount =
-    expense.paidByMembers?.find((payer) => payer.memberId === memberId)
-      ?.amount ?? (expense.paidBy?.id === memberId ? expense.amount : 0);
-  const shareAmount =
-    expense.participants?.find(
-      (participant) => participant.memberId === memberId,
-    )?.share ?? 0;
-  return [
-    paidAmount > 0 ? `Pagó ${paidAmount} ${expense.currency}` : null,
-    shareAmount > 0 ? `Su parte ${shareAmount} ${expense.currency}` : null,
-  ].filter((value): value is string => Boolean(value));
-}

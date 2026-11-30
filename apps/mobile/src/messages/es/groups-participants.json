@@ -70,5 +70,7 @@
   "sharedExpensesSuffix": "compartidos",
   "reviewBalancesStrong": "Revisa los balances",
   "realTimeSuffix": "en tiempo real",
-  "goToGroup": "Ir al espacio"
+  "goToGroup": "Ir al espacio",
+  "loadFailed": "No se pudo cargar la lista.",
+  "searchFailed": "No se pudo buscar. Toca para reintentar."
 }

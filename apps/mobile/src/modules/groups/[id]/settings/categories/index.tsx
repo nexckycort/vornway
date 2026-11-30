@@ -1,52 +1,32 @@
+import { Add01Icon, ChevronRightIcon } from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Alert, ScrollView, StyleSheet } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import {
-  Drawer,
-  DrawerContent,
-  DrawerFooter,
-  DrawerHeader,
-  DrawerTitle,
-} from '@/components/ui/drawer';
-import { Input } from '@/components/ui/input';
-import { Screen, ScreenHeader } from '@/components/ui/screen';
 import { Spinner } from '@/components/ui/spinner';
 import { Text } from '@/components/ui/text';
 import { api } from '@/lib/api';
+import { useI18n } from '@/lib/i18n';
+import { colors } from '@/theme';
+import { isDefaultCategoryIcon } from '../../components/category-icon';
+import { PageLayout, pageStyles } from '../../components/page-layout';
+import { CategoryCard, categoryCardStyles } from './category-card';
+import {
+  type CategoryDraft,
+  CategoryEditorDrawer,
+  type EditableCategory,
+} from './category-editor-drawer';
+import { MoveExpensesDrawer } from './move-expenses-drawer';
 
-const CATEGORY_COLORS = [
-  '#FF7FA3',
-  '#5BD9CC',
-  '#D978F4',
-  '#FFA0A0',
-  '#FFD741',
-  '#62D9AA',
-  '#9DAEF9',
-  '#FFC06D',
-] as const;
-const CATEGORY_ICONS = [
-  ['food', '🍴', 'Comida'],
-  ['transport', '🚗', 'Transporte'],
-  ['hotel', '🛏️', 'Alojamiento'],
-  ['party', '🎉', 'Entretenimiento'],
-  ['activities', '🌲', 'Actividades'],
-  ['shopping', '🛍️', 'Compras'],
-  ['travel', '✈️', 'Viaje'],
-  ['work', '💼', 'Trabajo'],
-  ['bank', '🏦', 'Banco'],
-  ['gift', '🎁', 'Regalos'],
-] as const;
+type Editor = { category: EditableCategory | null };
 
 export default function GroupCategoriesScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const router = useRouter();
-  const [name, setName] = useState('');
-  const [icon, setIcon] = useState('');
-  const [color, setColor] = useState('#FF7FA3');
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const { replace } = useRouter();
+  const { t } = useI18n();
+  const [editor, setEditor] = useState<Editor | null>(null);
   const [movingId, setMovingId] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const groupQuery = useQuery({
@@ -54,21 +34,42 @@ export default function GroupCategoriesScreen() {
     enabled: Boolean(id),
   });
   const categories = groupQuery.data?.categories ?? [];
+  const refresh = () =>
+    queryClient.invalidateQueries({ queryKey: api.groups.key() });
   const createMutation = useMutation({
-    mutationFn: (categoryName: string) =>
+    mutationFn: (draft: CategoryDraft) =>
       api.groups.createCategory.request({
         params: { id: id ?? '' },
         payload: {
-          name: categoryName,
-          ...(icon.trim() ? { icon: icon.trim() } : {}),
-          color,
+          name: draft.name,
+          ...(draft.icon ? { icon: draft.icon } : {}),
+          color: draft.color,
         },
       }),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: api.groups.key() });
-      setName('');
-      setIcon('');
-      setColor('#FF7FA3');
+      await refresh();
+      setEditor(null);
+    },
+  });
+  const updateMutation = useMutation({
+    mutationFn: ({
+      categoryId,
+      draft,
+    }: {
+      categoryId: string;
+      draft: CategoryDraft;
+    }) =>
+      api.groups.updateCategory.request({
+        params: { id: id ?? '', categoryId },
+        payload: {
+          name: draft.name,
+          icon: draft.icon || null,
+          color: draft.color,
+        },
+      }),
+    onSuccess: async () => {
+      await refresh();
+      setEditor(null);
     },
   });
   const deleteMutation = useMutation({
@@ -76,23 +77,9 @@ export default function GroupCategoriesScreen() {
       api.groups.removeCategory.request({
         params: { id: id ?? '', categoryId },
       }),
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: api.groups.key() }),
-  });
-  const updateMutation = useMutation({
-    mutationFn: () => {
-      if (!editingId || !name.trim()) throw new Error('invalid');
-      return api.groups.updateCategory.request({
-        params: { id: id ?? '', categoryId: editingId },
-        payload: { name: name.trim(), icon: icon.trim() || null, color },
-      });
-    },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: api.groups.key() });
-      setEditingId(null);
-      setName('');
-      setIcon('');
-      setColor('#FF7FA3');
+      await refresh();
+      setEditor(null);
     },
   });
   const moveMutation = useMutation({
@@ -104,257 +91,218 @@ export default function GroupCategoriesScreen() {
       });
     },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: api.groups.key() });
+      await refresh();
       setMovingId(null);
     },
   });
-  function add() {
-    if (!id || !name.trim() || createMutation.isPending) return;
-    createMutation.mutate(name.trim(), {
-      onError: () => Alert.alert('No se pudo crear', 'Intenta nuevamente.'),
-    });
-  }
+  const save = (draft: CategoryDraft) => {
+    const category = editor?.category;
+    if (!category) {
+      createMutation.mutate(draft, {
+        onError: () => Alert.alert(t('groups.settings.createCategoryFailed')),
+      });
+      return;
+    }
+    updateMutation.mutate(
+      { categoryId: category.id, draft },
+      {
+        onError: () => Alert.alert(t('groups.settings.updateCategoryFailed')),
+      },
+    );
+  };
+  const confirmDelete = (category: EditableCategory) =>
+    Alert.alert(
+      t('groups.settings.deleteCategory'),
+      t('groups.settings.deleteCategoryConfirm', { name: category.name }),
+      [
+        { text: t('common.cancel'), style: 'cancel' },
+        {
+          text: t('groups.detail.delete'),
+          style: 'destructive',
+          onPress: () => deleteMutation.mutate(category.id),
+        },
+      ],
+    );
+
   return (
-    <Screen>
-      <ScreenHeader
-        title="Categorías"
-        onBack={() => router.replace(`/groups/${id}/settings` as never)}
-      />
+    <PageLayout
+      title={t('groups.settings.categoriesTitle')}
+      onBack={() => replace(`/groups/${id}/settings` as never)}
+    >
       {groupQuery.isLoading ? (
-        <Spinner color="#DE034D" />
+        <View style={pageStyles.centered}>
+          <Spinner color={colors.primary} />
+        </View>
       ) : groupQuery.isError ? (
-        <Card style={styles.empty}>
-          <Text style={styles.emptyText}>
-            No pudimos cargar las categorías.
-          </Text>
-          <Button onPress={() => void groupQuery.refetch()}>
-            <Text style={styles.editText}>Reintentar</Text>
+        <View style={[pageStyles.centered, styles.errorState]}>
+          <View style={pageStyles.errorBox}>
+            <Text style={pageStyles.errorText}>
+              {t('groups.settings.categoriesLoadError')}
+            </Text>
+          </View>
+          <Button variant="outline" onPress={() => void groupQuery.refetch()}>
+            <Text style={pageStyles.outlineText}>{t('common.retry')}</Text>
           </Button>
-        </Card>
+        </View>
       ) : (
         <ScrollView contentContainerStyle={styles.content}>
-          <Card style={styles.form}>
-            <Input
-              value={name}
-              onChangeText={setName}
-              placeholder="Nueva categoría"
-            />
-            <Input
-              value={icon}
-              onChangeText={setIcon}
-              placeholder="Ícono opcional (emoji)"
-              maxLength={4}
-            />
-            <Text style={styles.label}>Ícono</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              {CATEGORY_ICONS.map(([value, emoji, label]) => (
-                <Button
-                  key={value}
-                  size="sm"
-                  variant={icon === value ? 'default' : 'outline'}
-                  onPress={() => setIcon(value)}
-                >
-                  <Text
-                    style={icon === value ? styles.buttonText : styles.editText}
-                  >
-                    {emoji} {label}
-                  </Text>
-                </Button>
-              ))}
-            </ScrollView>
-            <Text style={styles.label}>Color</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              {CATEGORY_COLORS.map((value) => (
-                <Button
-                  key={value}
-                  size="sm"
-                  variant={color === value ? 'default' : 'outline'}
-                  onPress={() => setColor(value)}
-                  style={{
-                    backgroundColor: color === value ? value : undefined,
-                  }}
-                >
-                  <Text
-                    style={
-                      color === value ? styles.buttonText : styles.editText
-                    }
-                  >
-                    {value}
-                  </Text>
-                </Button>
-              ))}
-            </ScrollView>
-            <Button onPress={() => void add()}>
-              <Text style={styles.buttonText}>Agregar categoría</Text>
-            </Button>
-          </Card>
-          {categories.length === 0 ? (
-            <Card style={styles.empty}>
-              <Text style={styles.emptyText}>Aún no hay categorías.</Text>
-            </Card>
-          ) : null}
-          {categories.map((category) => (
-            <Card key={category.id} style={styles.item}>
-              <Text style={styles.title}>
-                {category.icon ? `${iconLabel(category.icon)} ` : ''}
-                {category.name}
-              </Text>
-              <Button
-                variant="outline"
-                onPress={() => {
-                  setEditingId(category.id);
-                  setName(category.name);
-                  setIcon(category.icon ?? '');
-                  setColor(category.color ?? '#FF7FA3');
-                }}
-              >
-                <Text style={styles.editText}>Editar</Text>
-              </Button>
-              <Button
-                variant="destructive"
-                disabled={deleteMutation.isPending}
-                onPress={() =>
-                  Alert.alert(
-                    'Eliminar categoría',
-                    category.expenseCount
-                      ? `Tiene ${category.expenseCount} gastos. Primero mueve esos gastos a otra categoría.`
-                      : `¿Quieres eliminar ${category.name}?`,
-                    [
-                      { text: 'Cancelar', style: 'cancel' },
-                      ...(category.expenseCount
-                        ? []
-                        : [
-                            {
-                              text: 'Eliminar',
-                              style: 'destructive' as const,
-                              onPress: () => deleteMutation.mutate(category.id),
-                            },
-                          ]),
-                    ],
-                  )
+          <View style={styles.intro}>
+            <Text style={styles.groupName}>{groupQuery.data?.name}</Text>
+            <Text style={styles.introTitle}>
+              {t('groups.settings.manageCategoriesTitle')}
+            </Text>
+            <Text style={styles.introCopy}>
+              {t('groups.settings.manageCategoriesCopy')}
+            </Text>
+          </View>
+          <View style={styles.body}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setEditor({ category: null })}
+              style={styles.createCard}
+            >
+              <View style={styles.createIcon}>
+                <HugeiconsIcon icon={Add01Icon} size={20} color="#E11D48" />
+              </View>
+              <View style={styles.createCopy}>
+                <Text style={styles.createTitle}>
+                  {t('groups.settings.createNewCategory')}
+                </Text>
+                <Text style={styles.createSubtitle}>
+                  {t('groups.settings.createNewCategoryCopy')}
+                </Text>
+              </View>
+              <HugeiconsIcon
+                icon={ChevronRightIcon}
+                size={16}
+                color={colors.subtle}
+              />
+            </Pressable>
+            {categories.length === 0 ? (
+              <View style={styles.empty}>
+                <Text style={styles.emptyText}>
+                  {t('groups.settings.emptyCategories')}
+                </Text>
+              </View>
+            ) : null}
+            {categories.map((category) => (
+              <CategoryCard
+                key={category.id}
+                name={category.name}
+                icon={category.icon}
+                color={category.color}
+                subtitle={`${t(
+                  !category.icon
+                    ? 'groups.settings.noIcon'
+                    : isDefaultCategoryIcon(category.icon)
+                      ? 'groups.settings.defaultIcon'
+                      : 'groups.settings.customEmoji',
+                )}${
+                  category.expenseCount > 0
+                    ? ` · ${t('groups.settings.expenseCount', { count: category.expenseCount })}`
+                    : ''
+                }`}
+                trailing={
+                  <View
+                    style={[
+                      categoryCardStyles.colorSwatch,
+                      { backgroundColor: category.color ?? colors.surface },
+                    ]}
+                  />
                 }
-              >
-                <Text style={styles.deleteText}>Eliminar</Text>
-              </Button>
-              {(category.expenseCount ?? 0) > 0 ? (
-                <Button
-                  variant="outline"
-                  onPress={() => setMovingId(category.id)}
-                >
-                  <Text style={styles.editText}>Mover gastos</Text>
-                </Button>
-              ) : null}
-            </Card>
-          ))}
+                onPress={() => setEditor({ category })}
+              />
+            ))}
+          </View>
         </ScrollView>
       )}
-      <Drawer
-        open={editingId !== null}
-        onOpenChange={(open) => {
-          if (!open) setEditingId(null);
-        }}
-      >
-        <DrawerContent>
-          <DrawerHeader>
-            <DrawerTitle>Editar categoría</DrawerTitle>
-          </DrawerHeader>
-          <Input value={name} onChangeText={setName} placeholder="Nombre" />
-          <Input
-            value={icon}
-            onChangeText={setIcon}
-            placeholder="Ícono opcional"
-            maxLength={4}
-          />
-          <Text style={styles.label}>Ícono</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            {CATEGORY_ICONS.map(([value, emoji, label]) => (
-              <Button
-                key={value}
-                size="sm"
-                variant={icon === value ? 'default' : 'outline'}
-                onPress={() => setIcon(value)}
-              >
-                <Text
-                  style={icon === value ? styles.buttonText : styles.editText}
-                >
-                  {emoji} {label}
-                </Text>
-              </Button>
-            ))}
-          </ScrollView>
-          <Text style={styles.label}>Color</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            {CATEGORY_COLORS.map((value) => (
-              <Button
-                key={value}
-                variant={color === value ? 'default' : 'outline'}
-                onPress={() => setColor(value)}
-              >
-                <Text style={styles.buttonText}>{value}</Text>
-              </Button>
-            ))}
-          </ScrollView>
-          <DrawerFooter>
-            <Button
-              disabled={updateMutation.isPending}
-              onPress={() =>
-                updateMutation.mutate(undefined, {
-                  onError: () =>
-                    Alert.alert('No se pudo actualizar', 'Intenta nuevamente.'),
-                })
-              }
-            >
-              <Text style={styles.buttonText}>Guardar cambios</Text>
-            </Button>
-          </DrawerFooter>
-        </DrawerContent>
-      </Drawer>
-      <Drawer
+      {editor ? (
+        <CategoryEditorDrawer
+          key={editor.category?.id ?? 'new'}
+          category={editor.category}
+          isSaving={createMutation.isPending || updateMutation.isPending}
+          isDeleting={deleteMutation.isPending}
+          onClose={() => setEditor(null)}
+          onSave={save}
+          onDelete={confirmDelete}
+          onMoveExpenses={(category) => {
+            setEditor(null);
+            setMovingId(category.id);
+          }}
+        />
+      ) : null}
+      <MoveExpensesDrawer
         open={movingId !== null}
-        onOpenChange={(open) => {
-          if (!open) setMovingId(null);
-        }}
-      >
-        <DrawerContent>
-          <DrawerHeader>
-            <DrawerTitle>Mover gastos</DrawerTitle>
-          </DrawerHeader>
-          <Button
-            variant="outline"
-            disabled={moveMutation.isPending}
-            onPress={() => moveMutation.mutate(null)}
-          >
-            <Text style={styles.editText}>Dejar sin categoría</Text>
-          </Button>
-          {categories
-            .filter((category) => category.id !== movingId)
-            .map((category) => (
-              <Button
-                key={category.id}
-                disabled={moveMutation.isPending}
-                onPress={() => moveMutation.mutate(category.id)}
-              >
-                <Text style={styles.buttonText}>{category.name}</Text>
-              </Button>
-            ))}
-        </DrawerContent>
-      </Drawer>
-    </Screen>
+        targets={categories.filter((category) => category.id !== movingId)}
+        isMoving={moveMutation.isPending}
+        onClose={() => setMovingId(null)}
+        onMove={(targetCategoryId) => moveMutation.mutate(targetCategoryId)}
+      />
+    </PageLayout>
   );
 }
-const styles = StyleSheet.create({
-  content: { gap: 12, padding: 16 },
-  form: { gap: 12, padding: 16 },
-  item: { padding: 16 },
-  title: { color: '#0F172A', fontSize: 15, fontWeight: '600' },
-  label: { color: '#0F172A', fontSize: 14, fontWeight: '600' },
-  buttonText: { color: '#FFFFFF', fontSize: 14, fontWeight: '600' },
-  deleteText: { color: '#B91C1C', fontSize: 14, fontWeight: '600' },
-  editText: { color: '#0F172A', fontSize: 14, fontWeight: '600' },
-  empty: { gap: 12, margin: 16, padding: 20 },
-  emptyText: { color: '#64748B', fontSize: 14 },
-});
 
-function iconLabel(value: string) {
-  return CATEGORY_ICONS.find(([id]) => id === value)?.[1] ?? value;
-}
+const styles = StyleSheet.create({
+  content: { flexGrow: 1, paddingBottom: 24 },
+  intro: {
+    backgroundColor: colors.card,
+    borderBottomWidth: 1,
+    borderColor: '#E5E7EB',
+    borderTopWidth: 1,
+    padding: 16,
+  },
+  groupName: {
+    color: colors.muted,
+    fontSize: 12,
+    letterSpacing: 2,
+    textTransform: 'uppercase',
+  },
+  introTitle: {
+    color: colors.heading,
+    fontSize: 18,
+    fontWeight: '600',
+    marginTop: 4,
+  },
+  introCopy: {
+    color: colors.muted,
+    fontSize: 14,
+    lineHeight: 20,
+    marginTop: 4,
+  },
+  body: { gap: 12, paddingHorizontal: 16, paddingTop: 20 },
+  createCard: {
+    alignItems: 'center',
+    backgroundColor: colors.surface,
+    borderColor: '#CBD5E1',
+    borderRadius: 24,
+    borderStyle: 'dashed',
+    borderWidth: 1,
+    flexDirection: 'row',
+    gap: 12,
+    marginBottom: 8,
+    padding: 16,
+  },
+  createIcon: {
+    alignItems: 'center',
+    backgroundColor: colors.card,
+    borderRadius: 22,
+    boxShadow: '0 1px 2px rgba(15, 23, 42, 0.05)',
+    height: 44,
+    justifyContent: 'center',
+    width: 44,
+  },
+  createCopy: { flex: 1, minWidth: 0 },
+  createTitle: { color: colors.heading, fontSize: 14, fontWeight: '500' },
+  createSubtitle: { color: colors.muted, fontSize: 12 },
+  empty: {
+    alignItems: 'center',
+    backgroundColor: colors.card,
+    borderColor: '#E5E7EB',
+    borderRadius: 24,
+    borderWidth: 1,
+    paddingHorizontal: 16,
+    paddingVertical: 32,
+  },
+  emptyText: { color: colors.muted, fontSize: 14, textAlign: 'center' },
+  errorState: { alignItems: 'stretch', gap: 16 },
+});

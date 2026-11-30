@@ -1,0 +1,64 @@
+---
+import { CONTACT_EMAIL } from "../content/site";
+import LegalPage from "../layouts/LegalPage.astro";
+---
+
+<LegalPage
+  title="Términos de uso"
+  description="Las condiciones para usar Vornway."
+  updatedAt="30 de noviembre de 2026"
+>
+  <p>
+    Estos términos regulan el uso de Vornway: la app de Android, la aplicación web y este sitio. Al crear una cuenta o
+    usar Vornway aceptas estos términos y la <a href="/privacidad">política de privacidad</a>.
+  </p>
+
+  <h2>1. El servicio</h2>
+  <p>
+    Vornway te ayuda a registrar gastos compartidos, calcular saldos entre personas y llevar metas de ahorro. Vornway
+    no mueve dinero, no procesa pagos y no es un banco ni una entidad financiera: los pagos entre personas se hacen por
+    fuera de la app, y las liquidaciones que registras son solo una anotación.
+  </p>
+
+  <h2>2. Tu cuenta</h2>
+  <ul>
+    <li>Debes tener al menos 18 años para usar Vornway.</li>
+    <li>Eres responsable de lo que pasa en tu cuenta y de mantener seguro el acceso a tu correo.</li>
+    <li>Puedes eliminar tu cuenta en cualquier momento desde <a href="/eliminar-cuenta">Perfil → Eliminar cuenta</a>.</li>
+  </ul>
+
+  <h2>3. Tu contenido</h2>
+  <p>
+    El contenido que creas (espacios, gastos, notas, imágenes) es tuyo. Nos das permiso para guardarlo, procesarlo y
+    mostrarlo a los miembros de tus espacios con el único fin de prestar el servicio. Solo agrega datos de otras
+    personas, como su nombre, cuando tengas su consentimiento.
+  </p>
+
+  <h2>4. Uso aceptable</h2>
+  <p>No uses Vornway para:</p>
+  <ul>
+    <li>actividades ilegales, fraude o lavado de dinero;</li>
+    <li>acosar a otras personas o publicar contenido ofensivo;</li>
+    <li>intentar acceder a datos de otros usuarios, interferir con el servicio o automatizar su uso de forma abusiva.</li>
+  </ul>
+  <p>Podemos suspender cuentas que incumplan estas reglas.</p>
+
+  <h2>5. Cálculos y responsabilidad</h2>
+  <p>
+    Hacemos lo posible para que los cálculos de saldos y las tasas de cambio sean correctos, pero se ofrecen como
+    referencia. Revisa los montos antes de pagar o cobrar. Vornway se ofrece “tal cual”, sin garantías de
+    disponibilidad continua, y en la medida que lo permita la ley no respondemos por pérdidas derivadas de decisiones
+    tomadas con base en la información de la app.
+  </p>
+
+  <h2>6. Cambios</h2>
+  <p>
+    Podemos actualizar estos términos. Si el cambio es importante te avisaremos en la app; si sigues usando Vornway
+    después del cambio, aceptas los nuevos términos.
+  </p>
+
+  <h2>7. Ley aplicable y contacto</h2>
+  <p>
+    Estos términos se rigen por las leyes de Colombia. Para cualquier pregunta escríbenos a <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
+  </p>
+</LegalPage>

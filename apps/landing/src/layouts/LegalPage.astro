@@ -1,0 +1,161 @@
+---
+import SiteFooter from "../components/SiteFooter.astro";
+import Layout from "./Layout.astro";
+
+export interface Props {
+  title: string;
+  description: string;
+  updatedAt: string;
+}
+
+const { title, description, updatedAt } = Astro.props;
+---
+
+<Layout title={`${title} · Vornway`} description={description} lang="es">
+  <div class="legal">
+    <header class="legal-header">
+      <a href="/" aria-label="Vornway, inicio">
+        <img src="/images/logo-white.png" alt="Vornway" />
+      </a>
+      <a class="legal-back" href="/">Volver al inicio</a>
+    </header>
+    <main class="legal-body">
+      <h1>{title}</h1>
+      <p class="legal-updated">Última actualización: {updatedAt}</p>
+      <slot />
+    </main>
+    <SiteFooter />
+  </div>
+</Layout>
+
+<style>
+  .legal {
+    display: flex;
+    min-height: 100vh;
+    flex-direction: column;
+    background: var(--bg);
+  }
+
+  .legal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1.25rem 2rem;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .legal-header img {
+    display: block;
+    width: 9.25rem;
+    height: auto;
+  }
+
+  .legal-back {
+    color: var(--muted);
+    font-size: 0.95rem;
+    font-weight: 500;
+  }
+
+  .legal-back:hover {
+    color: var(--text);
+  }
+
+  .legal-body {
+    width: 100%;
+    max-width: 46rem;
+    flex: 1;
+    margin: 0 auto;
+    padding: 3rem 1.5rem 4rem;
+    color: var(--text);
+    line-height: 1.7;
+  }
+
+  .legal-body h1 {
+    margin: 0 0 0.5rem;
+    font-size: clamp(2rem, 5vw, 2.75rem);
+    line-height: 1.15;
+  }
+
+  .legal-updated {
+    margin: 0 0 2.5rem;
+    color: var(--muted);
+  }
+
+  .legal-body :global(h2) {
+    margin: 2.5rem 0 0.75rem;
+    font-size: 1.35rem;
+    line-height: 1.3;
+  }
+
+  .legal-body :global(h3) {
+    margin: 1.5rem 0 0.5rem;
+    font-size: 1.05rem;
+  }
+
+  .legal-body :global(p),
+  .legal-body :global(li) {
+    color: #d4d4d8;
+  }
+
+  .legal-body :global(p) {
+    margin: 0 0 1rem;
+  }
+
+  .legal-body :global(ul),
+  .legal-body :global(ol) {
+    margin: 0 0 1rem;
+    padding-left: 1.25rem;
+  }
+
+  .legal-body :global(ul) {
+    list-style: disc;
+  }
+
+  .legal-body :global(ol) {
+    list-style: decimal;
+  }
+
+  .legal-body :global(li + li) {
+    margin-top: 0.35rem;
+  }
+
+  .legal-body :global(a) {
+    color: var(--primary-strong);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .legal-body :global(.table-wrap) {
+    overflow-x: auto;
+  }
+
+  .legal-body :global(table) {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1rem 0;
+    font-size: 0.95rem;
+  }
+
+  .legal-body :global(th),
+  .legal-body :global(td) {
+    padding: 0.6rem 0.75rem;
+    border: 1px solid var(--line);
+    text-align: left;
+    vertical-align: top;
+  }
+
+  .legal-body :global(th) {
+    background: var(--surface);
+  }
+
+  @media (max-width: 720px) {
+    .legal-header {
+      padding: 1rem;
+    }
+
+    .legal-body {
+      padding: 2rem 1rem 3rem;
+    }
+  }
+</style>

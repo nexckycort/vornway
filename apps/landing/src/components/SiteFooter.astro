@@ -1,0 +1,89 @@
+---
+import { CONTACT_EMAIL, GITHUB_REPO_URL } from "../content/site";
+
+const links = [
+  { label: "Privacidad", href: "/privacidad" },
+  { label: "Términos", href: "/terminos" },
+  { label: "Eliminar cuenta", href: "/eliminar-cuenta" },
+  { label: "Contacto", href: `mailto:${CONTACT_EMAIL}` },
+];
+---
+
+<footer class="site-footer">
+  <a class="site-footer-brand" href="/" aria-label="Vornway">
+    <img src="/images/logo-white.png" alt="Vornway" loading="lazy" />
+  </a>
+  <nav class="site-footer-links" aria-label="Enlaces legales">
+    {links.map((link) => <a href={link.href}>{link.label}</a>)}
+    <a class="site-footer-github" href={GITHUB_REPO_URL} target="_blank" rel="noreferrer">
+      <span class="icon icon-github" aria-hidden="true"></span>
+      GitHub
+    </a>
+  </nav>
+  <p class="site-footer-copy">© 2026 Vornway</p>
+</footer>
+
+<style>
+  .site-footer {
+    display: flex;
+    flex-wrap: wrap;
+    width: 100%;
+    min-height: 5.75rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem 2rem;
+    padding: 1.25rem 2rem;
+    background: #000;
+    color: #fff;
+  }
+
+  .site-footer-brand img {
+    display: block;
+    width: 9.25rem;
+    height: auto;
+  }
+
+  .site-footer-links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1.25rem;
+  }
+
+  .site-footer-links a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    color: rgba(255, 255, 255, 0.78);
+    font-size: 0.95rem;
+    font-weight: 500;
+    transition: color 180ms ease;
+  }
+
+  .site-footer-links a:hover {
+    color: #fff;
+  }
+
+  .icon-github {
+    display: inline-block;
+    width: 1.15rem;
+    height: 1.15rem;
+    background: currentColor;
+    -webkit-mask: url("/icons/github.svg") center / contain no-repeat;
+    mask: url("/icons/github.svg") center / contain no-repeat;
+  }
+
+  .site-footer-copy {
+    margin: 0;
+    color: rgba(255, 255, 255, 0.6);
+    font-size: 0.95rem;
+  }
+
+  @media (max-width: 720px) {
+    .site-footer {
+      flex-direction: column;
+      align-items: flex-start;
+      padding: 1.5rem 1rem;
+    }
+  }
+</style>

@@ -58,7 +58,8 @@
     "settling": "Liquidando...",
     "settle": "Liquidar",
     "youOwe": "Le debes {amount}",
-    "owesYou": "Te debe {amount}"
+    "owesYou": "Te debe {amount}",
+    "amountExceeded": "El monto no puede superar el saldo pendiente."
   },
   "reports": {
     "title": "Reportes",
@@ -109,7 +110,16 @@
     "rangeAll": "Todas las fechas",
     "range7": "Hace 7 días",
     "range15": "Hace 15 días",
-    "range30": "Hace 30 días"
+    "range30": "Hace 30 días",
+    "categoriesTitle": "Gastos por categoría",
+    "shareInCurrency": "Parte en {currency}",
+    "loadFailed": "No pudimos cargar este reporte.",
+    "dayPlaceholder": "Día (AAAA-MM-DD)",
+    "fromPlaceholder": "Desde (AAAA-MM-DD)",
+    "toPlaceholder": "Hasta (AAAA-MM-DD)",
+    "categoryLoadFailed": "No pudimos cargar la categoría.",
+    "clearFilters": "Limpiar filtros",
+    "categoryFallback": "Categoría"
   },
   "form": {
     "name": "Nombre",
@@ -141,6 +151,7 @@
     "typeTrip": "Viajes",
     "typeGoal": "Meta",
     "typePersonal": "Personal",
-    "typeOther": "Otros"
+    "typeOther": "Otros",
+    "backToSpaces": "Volver a espacios"
   }
 }

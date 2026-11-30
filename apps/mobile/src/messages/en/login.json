@@ -9,5 +9,19 @@
     "travelDescription": "From the itinerary to expenses, keep your whole trip in one place so you can focus on enjoying it.",
     "expensesTitle": "Expenses in different currencies",
     "expensesDescription": "Add expenses, split them however you want, and forget complex calculations, even while traveling across countries."
+  },
+  "otp": {
+    "devAccess": "Local development access",
+    "emailPlaceholder": "Email",
+    "codePlaceholder": "OTP code",
+    "sendCode": "Send OTP code",
+    "sending": "Sending...",
+    "signIn": "Sign in with OTP",
+    "verifying": "Verifying...",
+    "resend": "Resend code",
+    "emailRequired": "Enter your email.",
+    "codeRequired": "Enter the OTP code.",
+    "sendFailed": "Could not send the code. Please try again.",
+    "invalidCode": "Wrong or expired code."
   }
 }

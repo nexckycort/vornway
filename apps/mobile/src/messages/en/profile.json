@@ -91,7 +91,9 @@
     "searching": "Looking for a valid QR",
     "starting": "Starting camera...",
     "ready": "Scanner ready",
-    "readyCopy": "If the space shared a QR with you, the app will open the invite automatically when it detects it."
+    "readyCopy": "If the space shared a QR with you, the app will open the invite automatically when it detects it.",
+    "cameraPermission": "We need camera access to read invites.",
+    "allowCamera": "Allow camera"
   },
   "feedback": {
     "title": "Feedback",
@@ -128,7 +130,13 @@
     "planned": "Planned",
     "done": "Done",
     "rejected": "Rejected",
-    "removeReportAria": "Delete report"
+    "removeReportAria": "Delete report",
+    "open": "Open",
+    "submitBug": "Send bug",
+    "submitFeature": "Send request",
+    "submitting": "Sending...",
+    "submitFailed": "Could not send",
+    "deleteFailed": "Could not delete the report"
   },
   "statsPage": {
     "backAria": "Back to profile",
@@ -155,7 +163,11 @@
     "manageFeedbackCopy": "Change the report status or priority.",
     "status": "Status",
     "priority": "Priority",
-    "priorityPlaceholder": "Ex: high, medium, low"
+    "priorityPlaceholder": "Ex: high, medium, low",
+    "bug": "Bug",
+    "feature": "Feature",
+    "restore": "Restore",
+    "updateFeedbackFailed": "Could not update the feedback"
   },
   "deleteAccountTitle": "DELETE ACCOUNT",
   "deleteAccountCopy": "Delete your account and the spaces you created. This can't be undone.",
@@ -163,5 +175,14 @@
   "deleteAccountConfirmTitle": "Delete your account?",
   "deleteAccountConfirmCopy": "Your account, your sessions and the spaces you created, with their expenses, will be deleted. In other people's spaces your name stays as a participant. This can't be undone.",
   "deleteAccountFailed": "Couldn't delete the account",
-  "deleteAccountFailedCopy": "Check your connection and try again."
+  "deleteAccountFailedCopy": "Check your connection and try again.",
+  "tryAgain": "Please try again.",
+  "updateFailed": "Could not update",
+  "notificationsOnTitle": "Notifications enabled",
+  "notificationsOnCopy": "You will get alerts from Vornway.",
+  "notificationsBlockedCopy": "Turn them on from your device settings.",
+  "usernameInvalid": "Invalid username",
+  "revokeSessionTitle": "Close remote session",
+  "revokeSessionCopy": "This device will lose access to your account.",
+  "closingSession": "Closing..."
 }

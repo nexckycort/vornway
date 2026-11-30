@@ -1,7 +1,7 @@
+import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import {
-  Image,
   Pressable,
   ScrollView,
   type ScrollViewInstance,
@@ -11,10 +11,13 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { Spinner } from '@/components/ui/spinner';
 import { Text } from '@/components/ui/text';
 import { authClient, getAuthCallbackURL } from '@/lib/auth-client';
 import { useI18n } from '@/lib/i18n';
+import { colors } from '@/theme';
+import { EmailOtpForm } from './email-otp-form';
+import { GoogleIcon } from './google-icon';
 
 const slideImages = [
   require('@/assets/images/login/slide-1.webp'),
@@ -22,7 +25,7 @@ const slideImages = [
 ] as const;
 
 export default function LoginScreen() {
-  const router = useRouter();
+  const { replace } = useRouter();
   const { redirect } = useLocalSearchParams<{ redirect?: string }>();
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
@@ -31,10 +34,6 @@ export default function LoginScreen() {
   const { data: session } = authClient.useSession();
   const [currentSlide, setCurrentSlide] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
-  const [isOtpLoading, setIsOtpLoading] = useState(false);
-  const [email, setEmail] = useState('');
-  const [otp, setOtp] = useState('');
-  const [otpSent, setOtpSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const destination =
     typeof redirect === 'string' && redirect.startsWith('/') && redirect !== '/'
@@ -55,9 +54,9 @@ export default function LoginScreen() {
 
   useEffect(() => {
     if (session) {
-      router.replace(destination as never);
+      replace(destination as never);
     }
-  }, [destination, router, session]);
+  }, [destination, replace, session]);
 
   async function handleGoogleSignIn() {
     setError(null);
@@ -73,81 +72,11 @@ export default function LoginScreen() {
         throw new Error(result.error.message);
       }
 
-      router.replace(destination as never);
+      replace(destination as never);
     } catch (signInError) {
       console.error('Error signing in with Google:', signInError);
       setError(t('login.googleError'));
       setIsLoading(false);
-    }
-  }
-
-  function getEmail() {
-    const normalizedEmail = email.trim().toLowerCase();
-
-    if (!normalizedEmail) {
-      setError('Escribe tu correo.');
-      return null;
-    }
-
-    return normalizedEmail;
-  }
-
-  async function handleSendOtp() {
-    const normalizedEmail = getEmail();
-    if (!normalizedEmail) return;
-
-    setError(null);
-    setIsOtpLoading(true);
-
-    try {
-      const result = await authClient.emailOtp.sendVerificationOtp({
-        email: normalizedEmail,
-        type: 'sign-in',
-      });
-
-      if (result.error) {
-        throw new Error(result.error.message);
-      }
-
-      setOtpSent(true);
-    } catch (sendOtpError) {
-      console.error('Error sending email OTP:', sendOtpError);
-      setError('No se pudo enviar el código. Intenta de nuevo.');
-    } finally {
-      setIsOtpLoading(false);
-    }
-  }
-
-  async function handleOtpSignIn() {
-    const normalizedEmail = getEmail();
-    const normalizedOtp = otp.trim();
-
-    if (!normalizedEmail) return;
-    if (!normalizedOtp) {
-      setError('Escribe el código OTP.');
-      return;
-    }
-
-    setError(null);
-    setIsOtpLoading(true);
-
-    try {
-      const result = await authClient.signIn.emailOtp({
-        email: normalizedEmail,
-        otp: normalizedOtp,
-        name: normalizedEmail.split('@')[0] || 'Vornway Dev',
-      });
-
-      if (result.error) {
-        throw new Error(result.error.message);
-      }
-
-      router.replace(destination as never);
-    } catch (signInError) {
-      console.error('Error signing in with email OTP:', signInError);
-      setError('Código incorrecto o expirado.');
-    } finally {
-      setIsOtpLoading(false);
     }
   }
 
@@ -181,7 +110,7 @@ export default function LoginScreen() {
           <Image
             key={slide.title}
             source={slide.image}
-            resizeMode="cover"
+            contentFit="cover"
             style={{ width, height }}
           />
         ))}
@@ -198,12 +127,19 @@ export default function LoginScreen() {
           <Text style={styles.description}>{current.description}</Text>
         </View>
 
-        <View style={styles.indicators} accessibilityRole="tablist">
+        <View
+          style={styles.indicators}
+          accessibilityRole="tablist"
+          accessibilityLabel={t('login.slideProgress', {
+            current: currentSlide + 1,
+            total: slides.length,
+          })}
+        >
           {slides.map((slide, index) => (
             <Pressable
               key={slide.title}
               accessibilityRole="tab"
-              accessibilityLabel={`Ir a la diapositiva ${index + 1}`}
+              accessibilityLabel={t('login.goToSlide', { slide: index + 1 })}
               accessibilityState={{ selected: index === currentSlide }}
               onPress={() => goToSlide(index)}
               style={[
@@ -217,77 +153,23 @@ export default function LoginScreen() {
         </View>
 
         {__DEV__ ? (
-          <View style={styles.devLogin}>
-            <Text style={styles.devLoginLabel}>Acceso local de desarrollo</Text>
-            <Input
-              autoCapitalize="none"
-              autoCorrect={false}
-              keyboardType="email-address"
-              onChangeText={setEmail}
-              placeholder="Correo"
-              placeholderTextColor="#8A8A8A"
-              style={styles.devInput}
-              value={email}
-            />
-            {otpSent ? (
-              <>
-                <Input
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  keyboardType="number-pad"
-                  onChangeText={setOtp}
-                  placeholder="Código OTP"
-                  placeholderTextColor="#8A8A8A"
-                  style={styles.devInput}
-                  value={otp}
-                />
-                <View style={styles.devActions}>
-                  <Button
-                    disabled={isOtpLoading}
-                    onPress={handleOtpSignIn}
-                    style={styles.devButton}
-                  >
-                    <Text style={styles.devButtonText}>
-                      {isOtpLoading ? 'Verificando...' : 'Entrar con OTP'}
-                    </Text>
-                  </Button>
-                  <Button
-                    disabled={isOtpLoading}
-                    onPress={handleSendOtp}
-                    variant="outline"
-                    style={styles.devSecondaryButton}
-                  >
-                    <Text style={styles.devSecondaryButtonText}>
-                      Reenviar código
-                    </Text>
-                  </Button>
-                </View>
-              </>
-            ) : (
-              <Button
-                disabled={isOtpLoading}
-                onPress={handleSendOtp}
-                style={styles.devButton}
-              >
-                <Text style={styles.devButtonText}>
-                  {isOtpLoading ? 'Enviando...' : 'Enviar código OTP'}
-                </Text>
-              </Button>
-            )}
-          </View>
+          <EmailOtpForm
+            onError={setError}
+            onSignedIn={() => replace(destination as never)}
+          />
         ) : null}
 
         <Button
-          accessibilityRole="button"
           accessibilityState={{ disabled: isLoading }}
           disabled={isLoading}
           onPress={handleGoogleSignIn}
           testID="continue-with-google"
+          variant="outline"
           style={styles.googleButton}
         >
-          <Text style={styles.googleIcon}>G</Text>
+          {isLoading ? <Spinner color="#1E1E1E" /> : <GoogleIcon />}
           <Text style={styles.googleButtonText}>
-            {isLoading ? 'Redirigiendo...' : 'Continuar con Google'}
+            {isLoading ? t('login.redirecting') : t('login.continueWithGoogle')}
           </Text>
         </Button>
 
@@ -326,58 +208,6 @@ const styles = StyleSheet.create({
   copy: {
     gap: 4,
   },
-  devLogin: {
-    gap: 8,
-  },
-  devLoginLabel: {
-    color: '#D6D6D6',
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  devInput: {
-    height: 40,
-    borderRadius: 10,
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: 12,
-    color: '#1E1E1E',
-    fontSize: 14,
-  },
-  devActions: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  devButton: {
-    flex: 1,
-    minHeight: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 18,
-    backgroundColor: '#DE034D',
-    paddingHorizontal: 12,
-  },
-  devButtonPressed: {
-    opacity: 0.8,
-  },
-  devButtonText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  devSecondaryButton: {
-    flex: 1,
-    minHeight: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: '#FFFFFF',
-    paddingHorizontal: 12,
-  },
-  devSecondaryButtonText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '600',
-  },
   title: {
     color: '#FFFFFF',
     fontSize: 36,
@@ -408,33 +238,16 @@ const styles = StyleSheet.create({
     width: 20,
   },
   googleButton: {
-    height: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexDirection: 'row',
+    minHeight: 40,
     gap: 8,
     borderRadius: 20,
-    borderWidth: 1,
     borderColor: '#EBEBEB',
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: 16,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 1,
-  },
-  googleButtonPressed: {
-    opacity: 0.95,
-  },
-  googleIcon: {
-    color: '#4285F4',
-    fontSize: 16,
-    fontWeight: '700',
+    backgroundColor: colors.card,
+    boxShadow: '0 1px 2px rgba(0, 0, 0, 0.05)',
   },
   googleButtonText: {
     color: '#1E1E1E',
-    fontSize: 14,
+    fontSize: 16,
     fontWeight: '500',
   },
   error: {

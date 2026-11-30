@@ -6,7 +6,10 @@ import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
 export const API_URL =
-  process.env.EXPO_PUBLIC_API_URL ?? 'https://api.dev.vornway.com';
+  process.env.EXPO_PUBLIC_API_URL ??
+  (process.env.NODE_ENV === 'production'
+    ? 'https://api.vornway.com'
+    : 'https://api.dev.vornway.com');
 
 // @better-auth/expo and better-auth can resolve separate copies of
 // @better-auth/core in isolated workspace installs. Their runtime contract is

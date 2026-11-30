@@ -1,0 +1,102 @@
+name: Mobile fingerprint check
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-fingerprint-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  fingerprint:
+    name: Native fingerprint diff
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      # The merge commit against its first parent, not the event's base, which can be stale.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+
+      - id: changes
+        name: Detect native fingerprint inputs
+        run: |
+          echo "base_sha=$(git rev-parse HEAD^1)" >> "$GITHUB_OUTPUT"
+          if git diff --quiet HEAD^1 HEAD -- apps/mobile/ packages/api-client/ packages/contracts/ package.json pnpm-lock.yaml pnpm-workspace.yaml; then
+            echo "relevant=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "relevant=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - if: steps.changes.outputs.relevant == 'true'
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - if: steps.changes.outputs.relevant == 'true'
+        uses: pnpm/setup@v3
+        with:
+          cache: true
+          install: false
+
+      # Each side installs its own lockfile, so a dependency change shows up in the diff.
+      - id: compare
+        name: Compare fingerprints
+        if: steps.changes.outputs.relevant == 'true'
+        env:
+          BASE_SHA: ${{ steps.changes.outputs.base_sha }}
+        run: |
+          fingerprint() {
+            pnpm install --frozen-lockfile --filter '@vornway/mobile...'
+            # The base may predate expo-updates: an empty hash counts as a change.
+            (cd apps/mobile && node node_modules/expo-updates/bin/cli.js fingerprint:generate --platform android) > "$RUNNER_TEMP/$1.json" \
+              || echo '{"hash":"","sources":[]}' > "$RUNNER_TEMP/$1.json"
+          }
+          fingerprint head
+          jq -e 'any(.sources[]; .id == "expoConfig")' "$RUNNER_TEMP/head.json" > /dev/null \
+            || { echo "::error::The fingerprint is missing expoConfig: app.config.ts or fingerprint.config.js failed to load"; exit 1; }
+          git checkout --quiet "$BASE_SHA"
+          fingerprint base
+          head_hash=$(jq -r .hash "$RUNNER_TEMP/head.json")
+          base_hash=$(jq -r .hash "$RUNNER_TEMP/base.json")
+          if [ "$head_hash" = "$base_hash" ]; then
+            echo "Android fingerprint unchanged (\`${head_hash:0:12}\`): ships as an OTA." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          {
+            echo "Android fingerprint \`${base_hash:0:12}\` → \`${head_hash:0:12}\`: ships as a new Play build. Changed sources:"
+            jq -r -n --slurpfile h "$RUNNER_TEMP/head.json" --slurpfile b "$RUNNER_TEMP/base.json" '
+              ($b[0].sources | map({ (.filePath // .id): .hash }) | add // {}) as $base
+              | $h[0].sources[] | select($base[(.filePath // .id)] != .hash) | "- \(.type): `\(.filePath // .id)`"'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Sync the native change label
+        uses: actions/github-script@v8
+        env:
+          CHANGED: ${{ steps.compare.outputs.changed }}
+        with:
+          script: |
+            const label = { name: 'native change', color: 'd93f0b', description: 'Changes the native fingerprint: ships as a Play build, not an OTA.' }
+            const issue_number = context.payload.pull_request.number
+            await github.rest.issues.createLabel({ ...context.repo, ...label }).catch((error) => {
+              if (error.status !== 422) throw error
+            })
+            const { data: labels } = await github.rest.issues.listLabelsOnIssue({ ...context.repo, issue_number })
+            const hasLabel = labels.some(({ name }) => name === label.name)
+            if (process.env.CHANGED === 'true' && !hasLabel) {
+              await github.rest.issues.addLabels({ ...context.repo, issue_number, labels: [label.name] })
+            }
+            if (process.env.CHANGED !== 'true' && hasLabel) {
+              await github.rest.issues.removeLabel({ ...context.repo, issue_number, name: label.name })
+            }

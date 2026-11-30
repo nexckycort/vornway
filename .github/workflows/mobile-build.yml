@@ -1,0 +1,99 @@
+name: Mobile build
+
+# Dispatched by Mobile release; its completion re-runs Mobile release to ship skipped merges.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version being built (M.N.0)
+        required: true
+        type: string
+      sha:
+        description: Commit the build comes from
+        required: true
+        type: string
+      build-id:
+        description: EAS build ID
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Play build mobile/v${{ inputs.version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      # Before checkout, so the root package.json's devEngines can't reject the eas-cli install.
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Setup EAS
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: 27.5.0
+          token: ${{ secrets.EXPO_TOKEN }}
+          packager: bun
+
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.sha }}
+          persist-credentials: false
+
+      - uses: pnpm/setup@v3
+        with:
+          cache: true
+          install: false
+
+      - name: Install dependencies
+        working-directory: .
+        run: pnpm install --frozen-lockfile --filter '@vornway/mobile...'
+
+      - id: wait
+        name: Wait for the EAS build
+        env:
+          BUILD_ID: ${{ inputs.build-id }}
+        run: |
+          while true; do
+            status=$(eas build:view "$BUILD_ID" --json | jq -r .status)
+            case "$status" in
+              FINISHED) break ;;
+              NEW | IN_QUEUE | IN_PROGRESS) sleep 60 ;;
+              *)
+                echo "::error::EAS build $BUILD_ID ended $status. Retry it with: gh workflow run mobile-release.yml --ref main -f mode=build"
+                exit 1
+                ;;
+            esac
+          done
+
+      - name: Submit to the Play internal track
+        env:
+          BUILD_ID: ${{ inputs.build-id }}
+        run: eas submit --platform android --id "$BUILD_ID" --profile production --wait --non-interactive
+
+      # Tag even when the submission fails: the AAB exists (the first one is uploaded by hand) and later OTAs number from it.
+      - name: Tag the release
+        if: ${{ !cancelled() && steps.wait.outcome == 'success' }}
+        uses: actions/github-script@v8
+        env:
+          TAG: mobile/v${{ inputs.version }}
+          SHA: ${{ inputs.sha }}
+        with:
+          script: |
+            await github.rest.git.createRef({ ...context.repo, ref: `refs/tags/${process.env.TAG}`, sha: process.env.SHA })
+            await core.summary.addRaw(`- ${process.env.TAG} tagged\n`).write()

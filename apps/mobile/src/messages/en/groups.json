@@ -58,7 +58,8 @@
     "settling": "Settling...",
     "settle": "Settle",
     "youOwe": "You owe {amount}",
-    "owesYou": "Owes you {amount}"
+    "owesYou": "Owes you {amount}",
+    "amountExceeded": "The amount can't exceed the pending balance."
   },
   "reports": {
     "title": "Reports",
@@ -109,7 +110,16 @@
     "rangeAll": "All dates",
     "range7": "Last 7 days",
     "range15": "Last 15 days",
-    "range30": "Last 30 days"
+    "range30": "Last 30 days",
+    "categoriesTitle": "Expenses by category",
+    "shareInCurrency": "Share in {currency}",
+    "loadFailed": "We couldn't load this report.",
+    "dayPlaceholder": "Day (YYYY-MM-DD)",
+    "fromPlaceholder": "From (YYYY-MM-DD)",
+    "toPlaceholder": "To (YYYY-MM-DD)",
+    "categoryLoadFailed": "We couldn't load this category.",
+    "clearFilters": "Clear filters",
+    "categoryFallback": "Category"
   },
   "form": {
     "name": "Name",
@@ -141,6 +151,7 @@
     "typeTrip": "Trips",
     "typeGoal": "Goal",
     "typePersonal": "Personal",
-    "typeOther": "Other"
+    "typeOther": "Other",
+    "backToSpaces": "Back to spaces"
   }
 }

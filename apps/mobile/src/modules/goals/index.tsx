@@ -2,7 +2,6 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import {
-  Modal,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -130,7 +129,7 @@ export default function GoalsScreen() {
           <Text style={styles.noMore}>{t('goals.noMore')}</Text>
         ) : null}
       </ScrollView>
-      <Modal visible={isProduction} transparent animationType="fade">
+      {isProduction ? (
         <View style={styles.overlay}>
           <View style={styles.comingSoonCard}>
             <Text style={styles.comingSoonLabel}>{t('goals.comingSoon')}</Text>
@@ -140,7 +139,7 @@ export default function GoalsScreen() {
             <Text style={styles.comingSoonCopy}>{t('goals.buildingCopy')}</Text>
           </View>
         </View>
-      </Modal>
+      ) : null}
     </Screen>
   );
 }
@@ -150,6 +149,7 @@ const styles = StyleSheet.create({
   notice: { backgroundColor: '#FFF7ED', borderColor: '#FED7AA', padding: 10 },
   noticeText: { color: '#9A3412', fontSize: 12, fontWeight: '500' },
   overlay: {
+    ...StyleSheet.absoluteFill,
     alignItems: 'center',
     backgroundColor: 'rgba(255,255,255,0.55)',
     flex: 1,

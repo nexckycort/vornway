@@ -245,7 +245,7 @@ export default function ProfileScreen() {
     setIsLoggingOut(true);
     await authClient.signOut();
     setIsLoggingOut(false);
-    router.replace('/');
+    router.replace('/login');
   }
 
   return (

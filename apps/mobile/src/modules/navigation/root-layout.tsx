@@ -65,16 +65,16 @@ export default function RootLayout() {
 function AuthGate() {
   const pathname = usePathname();
   const { data: session, isPending } = authClient.useSession();
-  const isPublicRoute = pathname === '/';
+  const isPublicRoute = pathname === '/login';
 
   if (!isPending && !session && !isPublicRoute) {
     return (
-      <Redirect href={{ pathname: '/', params: { redirect: pathname } }} />
+      <Redirect href={{ pathname: '/login', params: { redirect: pathname } }} />
     );
   }
 
   if (!isPending && session && isPublicRoute) {
-    return <Redirect href="/(tabs)" />;
+    return <Redirect href="/" />;
   }
 
   return <Stack screenOptions={{ headerShown: false }} />;

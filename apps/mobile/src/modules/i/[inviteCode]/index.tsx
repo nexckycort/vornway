@@ -21,33 +21,15 @@ export default function InviteScreen() {
   });
   const acceptMutation = useMutation({
     ...api.invites.accept.mutationOptions(),
-    onSuccess: async (result) => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: api.groups.key() }),
-        queryClient.invalidateQueries({ queryKey: ['home-summary'] }),
-      ]);
-      if (result.groupType === 'meta') {
-        router.replace({
-          pathname: '/goals/[id]',
-          params: { id: result.groupId, from: 'goals' },
-        } as never);
-      } else router.replace(`/groups/${result.groupId}` as never);
-    },
+    onSuccess: (result) => openGroup(result.groupId),
   });
-  const openGroup = async (groupId: string, groupType?: string) => {
+  async function openGroup(groupId: string) {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: api.groups.key() }),
       queryClient.invalidateQueries({ queryKey: ['home-summary'] }),
     ]);
-    if (groupType === 'meta') {
-      router.replace({
-        pathname: '/goals/[id]',
-        params: { id: groupId, from: 'goals' },
-      } as never);
-    } else {
-      router.replace(`/groups/${groupId}` as never);
-    }
-  };
+    router.replace(`/groups/${groupId}` as never);
+  }
 
   async function acceptInvite(memberId?: string) {
     if (!(await ensureUsername())) return;
@@ -108,8 +90,7 @@ export default function InviteScreen() {
           {preview.alreadyMember ? (
             <Button
               onPress={() => {
-                if (preview.group)
-                  void openGroup(preview.group.id, preview.group.type);
+                if (preview.group) void openGroup(preview.group.id);
               }}
             >
               <Text style={styles.buttonText}>{t('invite.goToGroup')}</Text>

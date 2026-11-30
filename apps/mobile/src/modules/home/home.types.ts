@@ -23,16 +23,6 @@ export type HomeExpense = {
   createdAtLabel: string;
 };
 
-export type HomeGoal = {
-  id: string;
-  title: string;
-  groupName: string;
-  saved: string;
-  target: string;
-  progress: number;
-  tone: 'pink' | 'yellow';
-};
-
 export type HomeDebt = {
   id: string;
   counterpartyName: string;
@@ -45,7 +35,6 @@ export type HomeDebt = {
 export type HomeData = {
   trips: HomeTrip[];
   expenses: HomeExpense[];
-  goals: HomeGoal[];
   debts: HomeDebt[];
   unreadNotifications: number;
 };

@@ -12,7 +12,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { authClient } from '@/lib/auth-client';
 import { useI18n } from '@/lib/i18n';
 import { ActionCard, HomeSection } from './components/home-card';
-import { DebtCard, ExpenseCard, GoalCard } from './components/summary-cards';
+import { DebtCard, ExpenseCard } from './components/summary-cards';
 import { TripCard } from './components/trip-card';
 import { useHomeData } from './hooks/use-home-data';
 
@@ -160,49 +160,6 @@ export default function HomeScreen() {
                 ))}
               </View>
             </HomeSection>
-            <HomeSection
-              title={t('home.savingGoals')}
-              onViewAll={() => router.push('/goals' as never)}
-            >
-              {data && data.goals.length > 0 ? (
-                <View style={styles.stack}>
-                  {data.goals.map((goal) => (
-                    <GoalCard
-                      key={goal.id}
-                      item={goal}
-                      onPress={() =>
-                        router.push({
-                          pathname: '/goals/[id]',
-                          params: { id: goal.id, from: 'home' },
-                        } as never)
-                      }
-                    />
-                  ))}
-                </View>
-              ) : (
-                <Card style={styles.goalEmpty}>
-                  <Text style={styles.goalEmptyTitle}>
-                    {t('home.savingGoals')}
-                  </Text>
-                  <Text style={styles.goalEmptyCopy}>
-                    {t('home.createGoal')}
-                  </Text>
-                  <Button
-                    onPress={() =>
-                      router.push({
-                        pathname: '/goals/new',
-                        params: { from: 'home' },
-                      } as never)
-                    }
-                    style={styles.goalEmptyButton}
-                  >
-                    <Text style={styles.goalEmptyButtonText}>
-                      {t('home.createGoal')}
-                    </Text>
-                  </Button>
-                </Card>
-              )}
-            </HomeSection>
             {data && data.debts.length > 0 ? (
               <HomeSection
                 title={t('home.recentDebts')}
@@ -301,11 +258,6 @@ const styles = StyleSheet.create({
   },
   actions: { flexDirection: 'row', gap: 16, marginTop: 28 },
   stack: { gap: 14 },
-  goalEmpty: { gap: 8, padding: 20, alignItems: 'center' },
-  goalEmptyTitle: { color: '#111827', fontSize: 16, fontWeight: '600' },
-  goalEmptyCopy: { color: '#6B7280', fontSize: 14, textAlign: 'center' },
-  goalEmptyButton: { marginTop: 4, paddingHorizontal: 20 },
-  goalEmptyButtonText: { color: '#FFFFFF', fontSize: 14, fontWeight: '600' },
   error: {
     marginTop: 18,
     borderRadius: 14,

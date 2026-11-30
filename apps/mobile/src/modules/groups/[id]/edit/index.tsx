@@ -92,7 +92,7 @@ export default function GroupEditScreen() {
           <Label>Descripción</Label>
           <Input value={description} onChangeText={setDescription} />
           <Label>Tipo de espacio</Label>
-          {(['viajes', 'meta', 'personal', 'otros'] as const).map((value) => (
+          {(['viajes', 'personal', 'otros'] as const).map((value) => (
             <Button
               key={value}
               variant={type === value ? 'default' : 'outline'}
@@ -103,11 +103,9 @@ export default function GroupEditScreen() {
               >
                 {value === 'viajes'
                   ? 'Viaje'
-                  : value === 'meta'
-                    ? 'Meta'
-                    : value === 'personal'
-                      ? 'Personal'
-                      : 'Otro'}
+                  : value === 'personal'
+                    ? 'Personal'
+                    : 'Otro'}
               </Text>
             </Button>
           ))}

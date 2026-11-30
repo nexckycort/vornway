@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { Easing, Keyframe } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
+import { SPLASH } from '@/config/splash';
 
 const DURATION = 600;
 
@@ -27,7 +28,7 @@ export function AnimatedSplashOverlay() {
   const image = (
     <Image
       style={styles.image}
-      source={require('@/assets/images/expo-logo.png')}
+      source={require('@/assets/images/splash-icon.png')}
     />
   );
 
@@ -54,11 +55,11 @@ export function AnimatedSplashOverlay() {
 }
 
 const styles = StyleSheet.create({
-  image: { height: 71, width: 76 },
+  image: { height: SPLASH.imageWidth, width: SPLASH.imageWidth },
   splashOverlay: {
     ...StyleSheet.absoluteFill,
     alignItems: 'center',
-    backgroundColor: '#208AEF',
+    backgroundColor: SPLASH.backgroundColor,
     justifyContent: 'center',
     zIndex: 1000,
   },

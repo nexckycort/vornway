@@ -23,7 +23,6 @@ export function useExpenseCategoryCreation({
   const [showCategoryDrawer, setShowCategoryDrawer] = useState(false);
   const [showCreateCategoryDialog, setShowCreateCategoryDialog] =
     useState(false);
-  const pendingCreateCategoryDialogRef = useRef(false);
   const [newCategoryName, setNewCategoryName] = useState('');
   const [newCategoryIcon, setNewCategoryIcon] = useState(
     categoryIconOptions[1].id,
@@ -48,20 +47,9 @@ export function useExpenseCategoryCreation({
   }, [isCustomCategoryIcon]);
 
   const openCreateCategoryDialog = () => {
-    pendingCreateCategoryDialogRef.current = true;
     setShowCategoryDrawer(false);
+    setShowCreateCategoryDialog(true);
   };
-
-  useEffect(() => {
-    if (showCategoryDrawer || !pendingCreateCategoryDialogRef.current) return;
-
-    const frame = window.requestAnimationFrame(() => {
-      setShowCreateCategoryDialog(true);
-      pendingCreateCategoryDialogRef.current = false;
-    });
-
-    return () => window.cancelAnimationFrame(frame);
-  }, [showCategoryDrawer]);
 
   const handleCreateCategory = async () => {
     if (!trimmedNewCategoryName || createCategoryMutation.isPending) return;
@@ -100,7 +88,6 @@ export function useExpenseCategoryCreation({
     newCategoryIcon,
     newCategoryName,
     openCreateCategoryDialog,
-    pendingCreateCategoryDialogRef,
     setNewCategoryColor,
     setNewCategoryCustomIcon,
     setNewCategoryIcon,

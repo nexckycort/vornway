@@ -35,7 +35,6 @@ export function ExpenseCreateCategoryDialog({
     newCategoryCustomIcon,
     newCategoryIcon,
     newCategoryName,
-    pendingCreateCategoryDialogRef,
     setNewCategoryColor,
     setNewCategoryCustomIcon,
     setNewCategoryIcon,
@@ -48,12 +47,7 @@ export function ExpenseCreateCategoryDialog({
   return (
     <Dialog
       open={showCreateCategoryDialog}
-      onOpenChange={(nextOpen) => {
-        setShowCreateCategoryDialog(nextOpen);
-        if (!nextOpen) {
-          pendingCreateCategoryDialogRef.current = false;
-        }
-      }}
+      onOpenChange={setShowCreateCategoryDialog}
     >
       <DialogContent className="max-h-[88dvh] max-w-[calc(100%-2rem)] gap-0 overflow-hidden rounded-[28px] p-0 sm:max-h-[85vh] sm:max-w-md">
         <DialogHeader>

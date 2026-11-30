@@ -42,8 +42,6 @@ jobs:
     permissions:
       actions: write
       contents: write
-    env:
-      FIRST_RELEASE: 1.0.0
     defaults:
       run:
         shell: bash
@@ -81,13 +79,16 @@ jobs:
       - id: version
         name: Read the last release
         run: |
-          last=$(git tag --list 'mobile/v*' --sort=-v:refname | head -n 1)
+          # The major lives in app.config.ts because fingerprint.config.js hashes it.
+          major=$(sed -nE "s/^  version: '([0-9]+)\.[0-9]+\.[0-9]+',$/\1/p" app.config.ts)
+          [ -n "$major" ] || { echo "::error::Could not read the major version from app.config.ts"; exit 1; }
+          last=$(git tag --list "mobile/v$major.*" --sort=-v:refname | head -n 1)
           if [ -z "$last" ]; then
-            echo "build=$FIRST_RELEASE" >> "$GITHUB_OUTPUT"
-            echo "Last release: none, the first build is $FIRST_RELEASE" >> "$GITHUB_STEP_SUMMARY"
+            echo "build=$major.0.0" >> "$GITHUB_OUTPUT"
+            echo "Last release: none for major $major, the first build is $major.0.0" >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          IFS=. read -r major native ota <<< "${last#mobile/v}"
+          IFS=. read -r _ native ota <<< "${last#mobile/v}"
           {
             echo "tag=$last"
             echo "update=$major.$native.$((ota + 1))"

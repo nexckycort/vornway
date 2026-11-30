@@ -72,5 +72,21 @@
   "withoutCategory": "No category",
   "withoutCategoryCopy": "Expenses will remain without an assigned category.",
   "moveToCategoryCopy": "Move expenses to this category",
-  "noMovableCategories": "There is no other available category. You can leave the expenses uncategorized."
+  "noMovableCategories": "There is no other available category. You can leave the expenses uncategorized.",
+  "exportShareTitle": "{name} export",
+  "createCategoryFailed": "Could not create the category",
+  "updateCategoryFailed": "Could not update the category",
+  "deleteCategoryConfirm": "Do you want to delete {name}?",
+  "categoryIcons": {
+    "food": "Food",
+    "transport": "Transport",
+    "hotel": "Lodging",
+    "party": "Entertainment",
+    "activities": "Activities",
+    "shopping": "Shopping",
+    "travel": "Travel",
+    "work": "Work",
+    "bank": "Bank",
+    "gift": "Gifts"
+  }
 }

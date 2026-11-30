@@ -1,26 +1,41 @@
+import {
+  Delete02Icon,
+  DownloadIcon,
+  Logout01Icon,
+  PencilIcon,
+  QrCodeIcon,
+  Share02Icon,
+  SparklesIcon,
+} from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Image, Share, StyleSheet, Switch, View } from 'react-native';
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import { Screen, ScreenHeader } from '@/components/ui/screen';
-import { Spinner } from '@/components/ui/spinner';
+  Alert,
+  Pressable,
+  ScrollView,
+  Share,
+  StyleSheet,
+  View,
+} from 'react-native';
+import { Button } from '@/components/ui/button';
+import { Switch } from '@/components/ui/switch';
 import { Text } from '@/components/ui/text';
 import { api } from '@/lib/api';
 import { authClient } from '@/lib/auth-client';
+import { useI18n } from '@/lib/i18n';
+import { colors } from '@/theme';
+import { InviteQrDrawer, inviteLink } from '../components/invite-qr-drawer';
+import { PageLayout, pageStyles } from '../components/page-layout';
+import { SettingsRow, settingsStyles } from './settings-row';
 
 export default function GroupSettingsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const router = useRouter();
+  const { push, replace } = useRouter();
   const queryClient = useQueryClient();
+  const { t } = useI18n();
   const [showQr, setShowQr] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const { data: session } = authClient.useSession();
@@ -33,27 +48,24 @@ export default function GroupSettingsScreen() {
     enabled: Boolean(id),
   });
   const group = groupQuery.data ?? null;
+  const invalidate = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['home-summary'] }),
+      queryClient.invalidateQueries({ queryKey: api.groups.key() }),
+    ]);
   const mutation = useMutation({
     mutationFn: (value: boolean) =>
       api.groups.updateSettings.request({
         params: { id: id ?? '' },
         payload: { advancedExpenseDetailsEnabled: value },
       }),
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['home-summary'] }),
-        queryClient.invalidateQueries({ queryKey: api.groups.key() }),
-      ]);
-    },
+    onSuccess: invalidate,
   });
   const deleteMutation = useMutation({
     mutationFn: () => api.groups.remove.request({ params: { id: id ?? '' } }),
     onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['home-summary'] }),
-        queryClient.invalidateQueries({ queryKey: api.groups.key() }),
-      ]);
-      router.replace('/spaces' as never);
+      await invalidate();
+      replace('/spaces' as never);
     },
   });
   const leaveMutation = useMutation({
@@ -62,17 +74,17 @@ export default function GroupSettingsScreen() {
         params: { id: id ?? '', memberId },
       }),
     onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['home-summary'] }),
-        queryClient.invalidateQueries({ queryKey: api.groups.key() }),
-      ]);
-      router.replace('/spaces' as never);
+      await invalidate();
+      replace('/spaces' as never);
     },
   });
   async function shareInvite() {
     if (!group?.inviteCode) return;
     await Share.share({
-      message: `Únete a ${group.name} en Vornway: https://join.vornway.com/${group.inviteCode}`,
+      message: t('groups.detail.shareInviteMessage', {
+        name: group.name,
+        url: inviteLink(group.inviteCode),
+      }),
     });
   }
   async function exportCsv() {
@@ -81,171 +93,258 @@ export default function GroupSettingsScreen() {
     try {
       const csv = await api.groups.exportCsv.request({ params: { id } });
       await Share.share({
-        title: `Exportación de ${group?.name ?? 'espacio'}`,
+        title: t('groups.settings.exportShareTitle', {
+          name: group?.name ?? '',
+        }),
         message: csv.body,
       });
     } catch {
-      Alert.alert('No se pudo exportar', 'Intenta nuevamente.');
+      Alert.alert(t('groups.settings.exportFailed'));
     } finally {
       setIsExporting(false);
     }
   }
-  return (
-    <Screen>
-      <ScreenHeader
-        title="Configuración"
-        onBack={() => router.replace(`/groups/${id}` as never)}
-      />
-      {groupQuery.isLoading ? (
-        <Spinner color="#DE034D" />
-      ) : groupQuery.isError || !group ? (
-        <Card style={styles.empty}>
-          <Text style={styles.description}>
-            No pudimos cargar la configuración.
-          </Text>
-          <Button onPress={() => void groupQuery.refetch()}>
-            <Text style={styles.actionText}>Reintentar</Text>
-          </Button>
-        </Card>
-      ) : (
-        <View style={styles.content}>
-          {canManageAdvancedDetails ? (
-            <Card style={styles.card}>
-              <View style={styles.row}>
-                <View style={styles.copy}>
-                  <Text style={styles.title}>Detalles avanzados</Text>
-                  <Text style={styles.description}>
-                    Permite registrar categorías y detalles adicionales en los
-                    gastos.
-                  </Text>
-                </View>
-                <Switch
-                  value={group?.advancedExpenseDetailsEnabled ?? false}
-                  onValueChange={(value) => mutation.mutate(value)}
-                  trackColor={{ false: '#CBD5E1', true: '#F7A0BA' }}
-                  thumbColor={
-                    group?.advancedExpenseDetailsEnabled ? '#DE034D' : '#FFFFFF'
-                  }
-                />
-              </View>
-            </Card>
-          ) : null}
-          <Card style={styles.actions}>
-            <Button
-              variant="outline"
-              onPress={() => setShowQr(true)}
-              disabled={!group?.inviteCode}
-            >
-              <Text style={styles.actionText}>Mostrar código QR</Text>
-            </Button>
-            <Button
-              variant="outline"
-              onPress={() => router.push(`/groups/${id}/edit` as never)}
-            >
-              <Text style={styles.actionText}>Editar espacio</Text>
-            </Button>
-            <Button
-              variant="outline"
-              onPress={() =>
-                router.push(`/groups/${id}/settings/categories` as never)
-              }
-            >
-              <Text style={styles.actionText}>Administrar categorías</Text>
-            </Button>
-            <Button
-              variant="outline"
-              disabled={isExporting}
-              onPress={() => void exportCsv()}
-            >
-              <Text style={styles.actionText}>
-                {isExporting ? 'Exportando…' : 'Exportar gastos (CSV)'}
-              </Text>
-            </Button>
-            <Button variant="outline" onPress={() => void shareInvite()}>
-              <Text style={styles.actionText}>Compartir invitación</Text>
-            </Button>
-          </Card>
-          {group?.isOwner ? (
-            <Button
-              variant="destructive"
-              disabled={deleteMutation.isPending}
-              onPress={() =>
-                Alert.alert(
-                  'Eliminar espacio',
-                  'Esta acción no se puede deshacer.',
-                  [
-                    { text: 'Cancelar', style: 'cancel' },
-                    {
-                      text: 'Eliminar',
-                      style: 'destructive',
-                      onPress: () => deleteMutation.mutate(),
-                    },
-                  ],
-                )
-              }
-            >
-              <Text style={styles.dangerText}>Eliminar espacio</Text>
-            </Button>
-          ) : (
-            <Button
-              variant="destructive"
-              disabled={leaveMutation.isPending || !group?.myMembership?.id}
-              onPress={() =>
-                Alert.alert(
-                  'Abandonar espacio',
-                  '¿Quieres abandonar este espacio?',
-                  [
-                    { text: 'Cancelar', style: 'cancel' },
-                    {
-                      text: 'Abandonar',
-                      style: 'destructive',
-                      onPress: () =>
-                        group?.myMembership?.id &&
-                        leaveMutation.mutate(group.myMembership.id),
-                    },
-                  ],
-                )
-              }
-            >
-              <Text style={styles.dangerText}>Abandonar espacio</Text>
-            </Button>
-          )}
+  const confirmExit = () => {
+    if (!group) return;
+    if (group.isOwner) {
+      Alert.alert(
+        t('groups.settings.deleteGroupTitle'),
+        t('groups.settings.deleteGroupCopy'),
+        [
+          { text: t('common.cancel'), style: 'cancel' },
+          {
+            text: t('groups.settings.yesDelete'),
+            style: 'destructive',
+            onPress: () => deleteMutation.mutate(),
+          },
+        ],
+      );
+      return;
+    }
+    const memberId = group.myMembership?.id;
+    if (!memberId) return;
+    Alert.alert(
+      t('groups.settings.leaveGroupTitle'),
+      t('groups.settings.leaveGroupCopy'),
+      [
+        { text: t('common.cancel'), style: 'cancel' },
+        {
+          text: t('groups.settings.yesLeave'),
+          style: 'destructive',
+          onPress: () => leaveMutation.mutate(memberId),
+        },
+      ],
+    );
+  };
+  const goBack = () => replace(`/groups/${id}` as never);
+
+  if (groupQuery.isLoading) {
+    return (
+      <PageLayout title={t('groups.settings.title')} onBack={goBack}>
+        <View style={pageStyles.centered}>
+          <Text style={pageStyles.muted}>{t('groups.settings.loading')}</Text>
         </View>
-      )}
-      <Dialog open={showQr} onOpenChange={setShowQr}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Código QR de invitación</DialogTitle>
-            <DialogDescription>
-              Escanéalo para unirte a {group?.name ?? 'este espacio'}.
-            </DialogDescription>
-          </DialogHeader>
-          {group?.inviteCode ? (
-            <Image
-              style={styles.qr}
-              accessibilityLabel="Código QR de invitación"
-              source={{
-                uri: `https://quickchart.io/qr?size=420&text=${encodeURIComponent(
-                  `https://join.vornway.com/${group.inviteCode}`,
-                )}`,
-              }}
+      </PageLayout>
+    );
+  }
+
+  if (groupQuery.isError || !group) {
+    return (
+      <PageLayout title={t('groups.settings.title')} onBack={goBack}>
+        <View style={[pageStyles.centered, styles.errorState]}>
+          <View style={pageStyles.errorBox}>
+            <Text style={pageStyles.errorText}>
+              {t('groups.settings.loadError')}
+            </Text>
+          </View>
+          <Button variant="outline" onPress={() => void groupQuery.refetch()}>
+            <Text style={pageStyles.outlineText}>{t('common.retry')}</Text>
+          </Button>
+        </View>
+      </PageLayout>
+    );
+  }
+
+  const exitPending = deleteMutation.isPending || leaveMutation.isPending;
+
+  return (
+    <PageLayout title={t('groups.settings.title')} onBack={goBack}>
+      <ScrollView contentContainerStyle={styles.content}>
+        <View style={styles.groupCard}>
+          <View style={styles.groupImage}>
+            {group.imageUrl ? (
+              <Image
+                source={{ uri: group.imageUrl }}
+                style={styles.fill}
+                contentFit="cover"
+              />
+            ) : (
+              <HugeiconsIcon icon={QrCodeIcon} size={20} color="#E11D48" />
+            )}
+          </View>
+          <View style={styles.groupCopy}>
+            <Text numberOfLines={1} style={styles.groupName}>
+              {group.name}
+            </Text>
+            <Text numberOfLines={1} style={styles.groupType}>
+              {t(
+                group.type === 'meta'
+                  ? 'groups.settings.groupTypeGoal'
+                  : 'groups.settings.groupTypeTrip',
+              )}
+            </Text>
+          </View>
+          <Pressable
+            accessibilityLabel={t('groups.settings.editGroupAria')}
+            accessibilityRole="button"
+            onPress={() => push(`/groups/${id}/edit` as never)}
+            style={styles.editButton}
+          >
+            <HugeiconsIcon icon={PencilIcon} size={16} color="#475569" />
+          </Pressable>
+        </View>
+
+        <View style={styles.section}>
+          <Text style={settingsStyles.sectionLabel}>
+            {t('groups.settings.inviteParticipants')}
+          </Text>
+          <SettingsRow
+            icon={QrCodeIcon}
+            title={t('groups.settings.viewQrCode')}
+            disabled={!group.inviteCode}
+            onPress={() => setShowQr(true)}
+          />
+          <SettingsRow
+            icon={Share02Icon}
+            title={t('groups.settings.shareInvitationLink')}
+            onPress={() => void shareInvite()}
+          />
+        </View>
+
+        <View style={styles.sectionTight}>
+          <Text style={settingsStyles.sectionLabel}>
+            {t('groups.settings.otherSettings')}
+          </Text>
+          <SettingsRow
+            icon={QrCodeIcon}
+            title={t('groups.settings.manageCategoriesTitle')}
+            onPress={() => push(`/groups/${id}/settings/categories` as never)}
+          />
+          <SettingsRow
+            icon={DownloadIcon}
+            title={t('groups.settings.exportExcel')}
+            subtitle={t('groups.settings.exportExcelCopy')}
+            trailing={
+              isExporting ? (
+                <Text style={settingsStyles.trailingText}>
+                  {t('groups.settings.exporting')}
+                </Text>
+              ) : null
+            }
+            disabled={isExporting}
+            onPress={() => void exportCsv()}
+          />
+          {canManageAdvancedDetails ? (
+            <SettingsRow
+              icon={SparklesIcon}
+              title={t('groups.settings.advancedExpenseDetails')}
+              subtitle={t('groups.settings.advancedExpenseDetailsCopy')}
+              trailing={
+                <Switch
+                  accessibilityLabel={t(
+                    'groups.settings.enableAdvancedExpenseDetailsAria',
+                  )}
+                  value={group.advancedExpenseDetailsEnabled}
+                  disabled={mutation.isPending}
+                  onValueChange={(value) => mutation.mutate(value)}
+                />
+              }
             />
           ) : null}
-        </DialogContent>
-      </Dialog>
-    </Screen>
+        </View>
+
+        <View style={styles.dangerZone}>
+          <Pressable
+            accessibilityRole="button"
+            disabled={
+              exitPending || (!group.isOwner && !group.myMembership?.id)
+            }
+            onPress={confirmExit}
+            style={[styles.dangerButton, exitPending ? styles.disabled : null]}
+          >
+            <HugeiconsIcon
+              icon={group.isOwner ? Delete02Icon : Logout01Icon}
+              size={20}
+              color="#EF4444"
+            />
+            <Text style={styles.dangerText}>
+              {t(
+                group.isOwner
+                  ? 'groups.settings.deleteGroupTitle'
+                  : 'groups.settings.leaveGroupTitle',
+              )}
+            </Text>
+          </Pressable>
+        </View>
+      </ScrollView>
+      <InviteQrDrawer
+        open={showQr}
+        onOpenChange={setShowQr}
+        title={t('groups.settings.scanQrTitle')}
+        description={t('groups.settings.scanQrCopy')}
+        inviteCode={group.inviteCode}
+        qrLabel={t('groups.settings.qrAlt', { name: group.name })}
+      />
+    </PageLayout>
   );
 }
+
 const styles = StyleSheet.create({
-  content: { gap: 14, padding: 16, paddingBottom: 152 },
-  card: { margin: 16, padding: 18 },
-  actions: { gap: 10, padding: 16 },
-  row: { alignItems: 'center', flexDirection: 'row', gap: 16 },
-  copy: { flex: 1, gap: 6 },
-  title: { color: '#0F172A', fontSize: 16, fontWeight: '600' },
-  description: { color: '#64748B', fontSize: 14, lineHeight: 20 },
-  actionText: { color: '#0F172A', fontSize: 14, fontWeight: '600' },
-  dangerText: { color: '#B91C1C', fontSize: 14, fontWeight: '600' },
-  qr: { alignSelf: 'center', height: 280, width: 280 },
-  empty: { gap: 12, margin: 16, padding: 20 },
+  content: { flexGrow: 1, paddingBottom: 24 },
+  groupCard: {
+    alignItems: 'center',
+    backgroundColor: colors.card,
+    borderBottomWidth: 1,
+    borderColor: '#E5E7EB',
+    borderTopWidth: 1,
+    flexDirection: 'row',
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 16,
+  },
+  groupImage: {
+    alignItems: 'center',
+    backgroundColor: '#FFF1F5',
+    borderRadius: 18,
+    height: 48,
+    justifyContent: 'center',
+    overflow: 'hidden',
+    width: 48,
+  },
+  fill: { height: '100%', width: '100%' },
+  groupCopy: { flex: 1, minWidth: 0 },
+  groupName: { color: colors.heading, fontSize: 14, fontWeight: '600' },
+  groupType: { color: colors.muted, fontSize: 12 },
+  editButton: {
+    alignItems: 'center',
+    borderColor: '#E5E7EB',
+    borderRadius: 18,
+    borderWidth: 1,
+    height: 36,
+    justifyContent: 'center',
+    width: 36,
+  },
+  section: { marginTop: 24 },
+  sectionTight: { marginTop: 8 },
+  dangerZone: {
+    borderTopColor: '#E5E7EB',
+    borderTopWidth: 1,
+    marginTop: 4,
+    paddingHorizontal: 16,
+    paddingTop: 16,
+  },
+  dangerButton: { alignItems: 'center', flexDirection: 'row', gap: 12 },
+  dangerText: { color: '#EF4444', fontSize: 14, fontWeight: '500' },
+  disabled: { opacity: 0.5 },
+  errorState: { alignItems: 'stretch', gap: 16 },
 });

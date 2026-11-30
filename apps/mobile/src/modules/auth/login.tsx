@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -13,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { Text } from '@/components/ui/text';
+import { api } from '@/lib/api';
 import { authClient, getAuthCallbackURL } from '@/lib/auth-client';
 import { useI18n } from '@/lib/i18n';
 import { colors } from '@/theme';
@@ -35,6 +37,9 @@ export default function LoginScreen() {
   const [currentSlide, setCurrentSlide] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The API turns the email form on while the store review is running; Google is the only sign-in otherwise.
+  const { data: appConfig } = useQuery(api.appConfig.get.queryOptions());
+  const showEmailLogin = __DEV__ || appConfig?.emailLogin === true;
   const destination =
     typeof redirect === 'string' && redirect.startsWith('/') && redirect !== '/'
       ? redirect
@@ -152,7 +157,7 @@ export default function LoginScreen() {
           ))}
         </View>
 
-        {__DEV__ ? (
+        {showEmailLogin ? (
           <EmailOtpForm
             onError={setError}
             onSignedIn={() => replace(destination as never)}

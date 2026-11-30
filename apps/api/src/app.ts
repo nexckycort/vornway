@@ -24,6 +24,7 @@ import { NotificationInbox } from '#/infrastructure/notifications/inbox';
 import { Push } from '#/infrastructure/push/push';
 import { Storage } from '#/infrastructure/storage/storage';
 import { AdminHandlers } from '#/modules/admin/http';
+import { AppConfigHandlers } from '#/modules/app-config/http';
 import { ConverterHandlers } from '#/modules/converter/http';
 import { DebtsHandlers } from '#/modules/debts/http';
 import { FeedbackHandlers } from '#/modules/feedback/http';
@@ -57,6 +58,7 @@ const ApiRoutes = HttpApiBuilder.layer(Api, {
     GoalsHandlers,
     GroupsHandlers,
     InvitesHandlers,
+    AppConfigHandlers,
     LoginHandlers,
     MapsHandlers,
     NotificationsHandlers,

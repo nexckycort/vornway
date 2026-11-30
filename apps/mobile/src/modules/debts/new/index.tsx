@@ -1,21 +1,23 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Alert, StyleSheet } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Screen, ScreenHeader } from '@/components/ui/screen';
 import { Spinner } from '@/components/ui/spinner';
 import { Text } from '@/components/ui/text';
 import { api, withErrorMessage } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
+import { colors, radii } from '@/theme';
+import { DebtHeader, DebtPage } from '../components/debt-page';
+import { debtPalette } from '../components/styles';
+import { UserSuggestions } from '../components/user-suggestions';
+import { today } from '../format';
 
 const createAmountDraft = () => ({
   id: `${Date.now()}-${Math.random()}`,
   value: '',
-  loanDate: new Date().toISOString().slice(0, 10),
+  loanDate: today(),
 });
 
 export default function DebtCreateScreen() {
@@ -87,122 +89,133 @@ export default function DebtCreateScreen() {
       router.replace('/debts' as never);
     },
   });
+  const updateAmount = (
+    index: number,
+    patch: Partial<ReturnType<typeof createAmountDraft>>,
+  ) =>
+    setAmounts((current) =>
+      current.map((entry, entryIndex) =>
+        entryIndex === index ? { ...entry, ...patch } : entry,
+      ),
+    );
   return (
-    <Screen>
-      <ScreenHeader
+    <DebtPage>
+      <DebtHeader
         title={t('debts.newTitle')}
         onBack={() => router.replace('/debts' as never)}
       />
-      <Card style={styles.card}>
-        <Label>{t('debts.namePlaceholder')}</Label>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View>
+          <Text style={styles.title}>{t('debts.newTitle')}</Text>
+          <Text style={styles.subtitle}>{t('debts.namePlaceholder')}</Text>
+        </View>
         <Input
           value={debtName}
           onChangeText={setDebtName}
           placeholder={t('debts.namePlaceholder')}
+          style={styles.input}
         />
-        <Label>{t('debts.personPlaceholder')}</Label>
-        <Input
-          value={person}
-          onChangeText={(value) => {
-            setPerson(value);
-            setCounterpartyId(undefined);
-          }}
-          placeholder={t('debts.personPlaceholder')}
-        />
-        {searchQuery.data?.data.map((user) => (
-          <Button
-            key={user.id}
-            variant="outline"
-            onPress={() => {
-              setCounterpartyId(user.id);
-              setPerson(user.name);
+        <View>
+          <Input
+            value={person}
+            onChangeText={(value) => {
+              setPerson(value);
+              setCounterpartyId(undefined);
             }}
-          >
-            <Text style={styles.outlineText}>
-              {user.name} · {user.username ?? user.email ?? ''}
-            </Text>
-          </Button>
-        ))}
-        <Label>{t('debts.amountPlaceholder')}</Label>
+            placeholder={t('debts.personPlaceholder')}
+            style={styles.input}
+          />
+          {counterpartyId ? null : (
+            <UserSuggestions
+              users={searchQuery.data?.data ?? []}
+              onSelect={(user) => {
+                setCounterpartyId(user.id);
+                setPerson(user.name);
+              }}
+            />
+          )}
+        </View>
         {amounts.map((item, index) => (
-          <Card key={item.id} style={styles.amountRow}>
+          <View key={item.id} style={styles.amountRow}>
             <Input
               value={item.value}
-              onChangeText={(value) =>
-                setAmounts((current) =>
-                  current.map((entry, entryIndex) =>
-                    entryIndex === index ? { ...entry, value } : entry,
-                  ),
-                )
-              }
+              onChangeText={(value) => updateAmount(index, { value })}
               keyboardType="decimal-pad"
               placeholder={t('debts.amountPlaceholder')}
+              style={[styles.input, styles.amountInput]}
             />
             <Input
               value={item.loanDate}
-              onChangeText={(loanDate) =>
-                setAmounts((current) =>
-                  current.map((entry, entryIndex) =>
-                    entryIndex === index ? { ...entry, loanDate } : entry,
-                  ),
-                )
-              }
-              placeholder="YYYY-MM-DD"
+              onChangeText={(loanDate) => updateAmount(index, { loanDate })}
+              placeholder={t('debts.datePlaceholder')}
+              accessibilityLabel={t('debts.amountDate')}
+              style={[styles.input, styles.dateInput]}
             />
             {amounts.length > 1 ? (
-              <Button
-                variant="ghost"
+              <Pressable
                 onPress={() =>
                   setAmounts((current) =>
                     current.filter((_, entryIndex) => entryIndex !== index),
                   )
                 }
+                style={styles.remove}
               >
-                <Text style={styles.hint}>{t('debts.removeAmount')}</Text>
-              </Button>
+                <Text style={styles.removeText}>{t('debts.removeAmount')}</Text>
+              </Pressable>
             ) : null}
-          </Card>
+          </View>
         ))}
-        <Button
-          variant="ghost"
+        <Pressable
           onPress={() =>
             setAmounts((current) => [...current, createAmountDraft()])
           }
+          style={styles.addAmount}
         >
-          <Text style={styles.outlineText}>＋ {t('debts.addAmount')}</Text>
-        </Button>
-        <Button
-          variant={direction === 'lent' ? 'default' : 'outline'}
-          onPress={() => setDirection('lent')}
-        >
-          <Text style={styles.buttonText}>{t('debts.lent')}</Text>
-        </Button>
-        <Button
-          variant={direction === 'borrowed' ? 'default' : 'outline'}
-          onPress={() => setDirection('borrowed')}
-        >
-          <Text style={styles.buttonText}>{t('debts.borrowed')}</Text>
-        </Button>
-        <Label>{t('debts.interestPlaceholder')}</Label>
+          <Text style={styles.addAmountText}>+ {t('debts.addAmount')}</Text>
+        </Pressable>
+        <View style={styles.directions}>
+          {(['lent', 'borrowed'] as const).map((value) => (
+            <Pressable
+              key={value}
+              onPress={() => setDirection(value)}
+              style={[
+                styles.direction,
+                direction === value && styles.directionActive,
+              ]}
+            >
+              <Text style={styles.directionText}>
+                {t(value === 'lent' ? 'debts.lent' : 'debts.borrowed')}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
         <Input
           value={interest}
           onChangeText={setInterest}
           keyboardType="decimal-pad"
-          placeholder="0"
+          placeholder={t('debts.interestPlaceholder')}
+          style={styles.input}
         />
-        <Label>{t('debts.dueDate')}</Label>
         <Input
           value={dueDate}
           onChangeText={setDueDate}
-          placeholder="YYYY-MM-DD"
+          placeholder={t('debts.dueDate')}
+          style={styles.input}
         />
-        <Label>{t('debts.descriptionLabel')}</Label>
         <Input
           value={description}
           onChangeText={setDescription}
+          multiline
           placeholder={t('debts.descriptionPlaceholder')}
+          style={[styles.input, styles.textarea]}
         />
+      </ScrollView>
+      <View style={styles.footer}>
         <Button
+          size="lg"
           disabled={mutation.isPending}
           onPress={() =>
             mutation.mutate(undefined, {
@@ -212,20 +225,66 @@ export default function DebtCreateScreen() {
           }
         >
           {mutation.isPending ? (
-            <Spinner color="#FFFFFF" />
+            <Spinner color={colors.primaryForeground} />
           ) : (
-            <Text style={styles.buttonText}>{t('debts.save')}</Text>
+            <Text style={styles.submitText}>{t('debts.save')}</Text>
           )}
         </Button>
-      </Card>
-    </Screen>
+      </View>
+    </DebtPage>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { gap: 12, margin: 16, padding: 18 },
-  amountRow: { gap: 8, padding: 10 },
-  hint: { color: '#64748B', fontSize: 12 },
-  outlineText: { color: '#0F172A', fontSize: 14, fontWeight: '600' },
-  buttonText: { color: '#FFFFFF', fontSize: 14, fontWeight: '600' },
+  content: { gap: 16, paddingBottom: 16, paddingHorizontal: 16 },
+  title: { color: '#111827', fontSize: 24, fontWeight: '600' },
+  subtitle: { color: '#6B7280', fontSize: 14, marginTop: 4 },
+  input: {
+    backgroundColor: colors.card,
+    borderColor: '#E5E7EB',
+    borderRadius: radii['2xl'],
+    color: debtPalette.ink,
+    fontSize: 16,
+    height: 56,
+  },
+  amountRow: { flexDirection: 'row', gap: 8 },
+  amountInput: { flex: 1 },
+  dateInput: { fontSize: 14, paddingHorizontal: 12, width: 144 },
+  remove: { justifyContent: 'center', paddingHorizontal: 12 },
+  removeText: { color: '#6B7280', fontSize: 14 },
+  addAmount: { alignSelf: 'flex-start' },
+  addAmountText: { color: colors.primary, fontSize: 14, fontWeight: '500' },
+  directions: { flexDirection: 'row', gap: 12 },
+  direction: {
+    alignItems: 'center',
+    borderColor: '#E5E7EB',
+    borderRadius: radii['2xl'],
+    borderWidth: 1,
+    flex: 1,
+    justifyContent: 'center',
+    minHeight: 56,
+    paddingHorizontal: 12,
+  },
+  directionActive: {
+    backgroundColor: 'rgba(222, 3, 77, 0.05)',
+    borderColor: colors.primary,
+  },
+  directionText: { color: debtPalette.ink, fontSize: 14, textAlign: 'center' },
+  textarea: {
+    height: 96,
+    paddingVertical: 12,
+    textAlignVertical: 'top',
+  },
+  footer: {
+    borderTopColor: colors.border,
+    borderTopWidth: 1,
+    paddingBottom: 16,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+  },
+  submitText: {
+    color: colors.primaryForeground,
+    fontSize: 14,
+    fontWeight: '500',
+  },
 });

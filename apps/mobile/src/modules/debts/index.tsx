@@ -1,90 +1,36 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Add01Icon } from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react-native';
+import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Alert, ScrollView, StyleSheet } from 'react-native';
+import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import {
-  Drawer,
-  DrawerContent,
-  DrawerFooter,
-  DrawerHeader,
-  DrawerTitle,
-} from '@/components/ui/drawer';
-import { Input } from '@/components/ui/input';
-import { Screen, ScreenHeader } from '@/components/ui/screen';
-import { Spinner } from '@/components/ui/spinner';
 import { Text } from '@/components/ui/text';
-import { api, withErrorMessage } from '@/lib/api';
+import { api } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
-import { type Debt, formatDebtAmount } from './format';
+import { colors, radii, shadows } from '@/theme';
+import { CreateDebtDrawer } from './components/create-debt-drawer';
+import { DebtListItem } from './components/debt-list-item';
+import { DebtHeader, DebtPage } from './components/debt-page';
+import { debtPalette } from './components/styles';
+import { formatDebtAmount } from './format';
 
 type DebtFilter = 'active' | 'all' | 'paid';
+
+const filterLabels = {
+  active: 'debts.filterActive',
+  all: 'debts.filterAll',
+  paid: 'debts.filterPaid',
+} as const;
+
 export default function DebtsScreen() {
   const router = useRouter();
   const { t } = useI18n();
-  const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
-  const [name, setName] = useState('');
-  const [person, setPerson] = useState('');
-  const [counterpartyId, setCounterpartyId] = useState<string>();
-  const [amount, setAmount] = useState('');
-  const [direction, setDirection] = useState<'lent' | 'borrowed'>('lent');
-  const [loanDate, setLoanDate] = useState(today());
-  const [dueDate, setDueDate] = useState('');
-  const [note, setNote] = useState('');
   const [filter, setFilter] = useState<DebtFilter>('active');
   const debtsQuery = useQuery(
     api.debts.list.queryOptions({ query: { status: 'all' } }),
   );
-  const userSearch = useQuery({
-    ...api.users.search.queryOptions({ query: { query: person.trim() } }),
-    enabled: person.trim().length > 1 && !counterpartyId,
-  });
-  const createMutation = useMutation({
-    mutationFn: async () => {
-      const value = Number(amount.replace(',', '.'));
-      if (
-        !name.trim() ||
-        !person.trim() ||
-        !Number.isFinite(value) ||
-        value <= 0
-      )
-        throw new Error('invalid');
-      await withErrorMessage(
-        api.debts.create.request({
-          payload: {
-            name: name.trim(),
-            counterpartyName: person.trim(),
-            ...(counterpartyId ? { counterpartyId } : {}),
-            direction,
-            principalAmount: value,
-            amounts: [{ amount: value, loanDate: new Date(loanDate) }],
-            interestType: 'none',
-            currency: 'COP',
-            ...(dueDate ? { dueDate: new Date(dueDate) } : {}),
-            ...(note.trim() ? { description: note.trim() } : {}),
-          },
-        }),
-        'create_failed',
-      );
-    },
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: api.debts.key() }),
-        queryClient.invalidateQueries({ queryKey: ['home-summary'] }),
-      ]);
-      setOpen(false);
-      setName('');
-      setPerson('');
-      setCounterpartyId(undefined);
-      setAmount('');
-      setDirection('lent');
-      setLoanDate(today());
-      setDueDate('');
-      setNote('');
-    },
-  });
   const debts = debtsQuery.data ?? [];
   const visibleDebts = debts.filter((item) =>
     filter === 'all'
@@ -97,242 +43,150 @@ export default function DebtsScreen() {
     .filter((item) => item.direction === 'lent' && item.status !== 'paid')
     .reduce((total, item) => total + item.remainingAmount, 0);
   const activeCount = debts.filter((item) => item.status !== 'paid').length;
+  const openDebt = (id: string) => router.push(`/debts/${id}` as never);
   return (
-    <Screen>
-      <ScreenHeader
+    <DebtPage>
+      <DebtHeader
         title={t('debts.title')}
+        onBack={() =>
+          router.canGoBack()
+            ? router.back()
+            : router.replace('/(tabs)' as never)
+        }
         action={
-          <Button size="sm" onPress={() => setOpen(true)}>
-            <Text style={styles.buttonText}>＋ {t('debts.create')}</Text>
+          <Button
+            size="icon"
+            accessibilityLabel={t('debts.create')}
+            onPress={() => setOpen(true)}
+          >
+            <HugeiconsIcon
+              icon={Add01Icon}
+              size={20}
+              color={colors.primaryForeground}
+            />
           </Button>
         }
       />
-      <ScrollView contentContainerStyle={styles.content}>
-        <Card style={styles.summary}>
-          <Text style={styles.summaryLabel}>
-            {t('debts.receivable').toUpperCase()}
-          </Text>
-          <Text style={styles.summaryAmount}>
-            {formatDebtAmount(receivable, 'COP')}
-          </Text>
-          <Text style={styles.copy}>
-            {activeCount} {t('debts.activeDebts')}
-          </Text>
-        </Card>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.filters}
-        >
-          {(
-            [
-              ['active', t('debts.filterActive')],
-              ['all', t('debts.filterAll')],
-              ['paid', t('debts.filterPaid')],
-            ] as const
-          ).map(([value, label]) => (
-            <Button
-              key={value}
-              size="sm"
-              variant={filter === value ? 'default' : 'outline'}
-              onPress={() => setFilter(value)}
-            >
-              <Text
-                style={[
-                  styles.filterText,
-                  filter !== value && styles.filterTextOutline,
-                ]}
-              >
-                {label}
-              </Text>
-            </Button>
-          ))}
-        </ScrollView>
-        {debtsQuery.isLoading ? (
-          <Spinner color="#DE034D" />
-        ) : debtsQuery.isError ? (
-          <Card style={styles.empty}>
-            <Text style={styles.title}>{t('debts.loadError')}</Text>
-            <Button onPress={() => void debtsQuery.refetch()}>
-              <Text style={styles.buttonText}>{t('common.retry')}</Text>
-            </Button>
-          </Card>
-        ) : visibleDebts.length === 0 ? (
-          <Card style={styles.empty}>
-            <Text style={styles.title}>{t('debts.empty')}</Text>
-          </Card>
-        ) : (
-          visibleDebts.map((item) => (
-            <Card key={item.id} style={styles.card}>
-              <Button
-                variant="ghost"
-                onPress={() => router.push(`/debts/${item.id}` as never)}
-              >
-                <Text style={styles.title}>{item.name}</Text>
-                <Text style={styles.copy}>
-                  {item.direction === 'lent'
-                    ? `${t('debts.lentTo')} ${item.counterpartyName}`
-                    : `${t('debts.borrowedFrom')} ${item.counterpartyName}`}
-                </Text>
-                <Text style={styles.amount}>
-                  {formatDebtAmount(item.remainingAmount, item.currency)}
-                </Text>
-                <Text style={styles.copy}>
-                  {progressFor(item)}% {t('debts.paid').toLowerCase()}
-                </Text>
-                <Text style={styles.copy}>
-                  {lastActivity(item) ?? t('debts.noActivity')}
-                </Text>
-              </Button>
-            </Card>
-          ))
+      <FlatList
+        data={debtsQuery.isLoading || debtsQuery.isError ? [] : visibleDebts}
+        keyExtractor={(item) => item.id}
+        contentContainerStyle={styles.content}
+        ItemSeparatorComponent={Separator}
+        renderItem={({ item }) => (
+          <DebtListItem debt={item} onOpen={openDebt} />
         )}
-      </ScrollView>
-      <Drawer open={open} onOpenChange={setOpen}>
-        <DrawerContent>
-          <DrawerHeader>
-            <DrawerTitle>{t('debts.newTitle')}</DrawerTitle>
-          </DrawerHeader>
-          <Input
-            value={name}
-            onChangeText={setName}
-            placeholder={t('debts.namePlaceholder')}
-          />
-          <Input
-            value={person}
-            onChangeText={(value) => {
-              setPerson(value);
-              setCounterpartyId(undefined);
-            }}
-            placeholder={t('debts.personPlaceholder')}
-          />
-          {userSearch.data?.data.length && !counterpartyId
-            ? userSearch.data.data.map((user) => (
-                <Button
-                  key={user.id}
-                  variant="outline"
-                  onPress={() => {
-                    setCounterpartyId(user.id);
-                    setPerson(user.name);
-                  }}
+        ListHeaderComponent={
+          <View style={styles.listHeader}>
+            <View style={styles.summary}>
+              <Text style={styles.summaryLabel}>{t('debts.receivable')}</Text>
+              <Text style={styles.summaryAmount}>
+                {formatDebtAmount(receivable, 'COP', 0)}
+              </Text>
+              <Text style={styles.summaryCopy}>
+                {activeCount} {t('debts.activeDebts')}
+              </Text>
+            </View>
+            <View style={styles.filters}>
+              {(['active', 'all', 'paid'] as const).map((value) => (
+                <Pressable
+                  key={value}
+                  onPress={() => setFilter(value)}
+                  style={[styles.chip, filter === value && styles.chipActive]}
                 >
-                  <Text style={styles.outlineText}>{user.name}</Text>
-                </Button>
-              ))
-            : null}
-          <Text style={styles.fieldLabel}>{t('debts.title')}</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            <Button
-              variant={direction === 'lent' ? 'default' : 'outline'}
-              onPress={() => setDirection('lent')}
-            >
-              <Text
-                style={
-                  direction === 'lent' ? styles.buttonText : styles.outlineText
-                }
+                  <Text
+                    style={[
+                      styles.chipText,
+                      filter === value && styles.chipTextActive,
+                    ]}
+                  >
+                    {t(filterLabels[value])}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+        }
+        ListEmptyComponent={
+          debtsQuery.isLoading ? (
+            <Text style={styles.loading}>{t('common.loading')}</Text>
+          ) : debtsQuery.isError ? (
+            <View style={styles.emptyCard}>
+              <Text style={styles.emptyText}>{t('debts.loadError')}</Text>
+              <Button
+                variant="outline"
+                size="sm"
+                onPress={() => void debtsQuery.refetch()}
               >
-                {t('debts.lent')}
-              </Text>
-            </Button>
-            <Button
-              variant={direction === 'borrowed' ? 'default' : 'outline'}
-              onPress={() => setDirection('borrowed')}
-            >
-              <Text
-                style={
-                  direction === 'borrowed'
-                    ? styles.buttonText
-                    : styles.outlineText
-                }
-              >
-                {t('debts.borrowed')}
-              </Text>
-            </Button>
-          </ScrollView>
-          <Input
-            value={amount}
-            onChangeText={setAmount}
-            keyboardType="decimal-pad"
-            placeholder={t('debts.amountPlaceholder')}
-          />
-          <Input
-            value={loanDate}
-            onChangeText={setLoanDate}
-            placeholder={t('debts.amountDate')}
-          />
-          <Input
-            value={dueDate}
-            onChangeText={setDueDate}
-            placeholder={t('debts.dueDate')}
-          />
-          <Input
-            value={note}
-            onChangeText={setNote}
-            placeholder={t('debts.descriptionPlaceholder')}
-            multiline
-          />
-          <DrawerFooter>
-            <Button
-              disabled={createMutation.isPending}
-              onPress={() =>
-                createMutation.mutate(undefined, {
-                  onError: () =>
-                    Alert.alert(t('debts.createError'), t('common.retry')),
-                })
-              }
-            >
-              <Text style={styles.buttonText}>{t('debts.save')}</Text>
-            </Button>
-          </DrawerFooter>
-        </DrawerContent>
-      </Drawer>
-    </Screen>
+                <Text style={styles.retryText}>{t('common.retry')}</Text>
+              </Button>
+            </View>
+          ) : (
+            <View style={styles.emptyCard}>
+              <Text style={styles.emptyText}>{t('debts.empty')}</Text>
+            </View>
+          )
+        }
+      />
+      <CreateDebtDrawer open={open} onOpenChange={setOpen} />
+    </DebtPage>
   );
 }
+
+function Separator() {
+  return <View style={styles.separator} />;
+}
+
 const styles = StyleSheet.create({
-  content: { gap: 12, padding: 16, paddingBottom: 152 },
-  summary: { gap: 4, padding: 18 },
-  summaryLabel: {
-    color: '#64748B',
-    fontSize: 11,
-    fontWeight: '600',
-    letterSpacing: 1,
+  content: { paddingBottom: 152, paddingHorizontal: 16 },
+  listHeader: { marginBottom: 16 },
+  summary: {
+    ...shadows.card,
+    backgroundColor: colors.card,
+    borderRadius: radii['3xl'],
+    paddingHorizontal: 20,
+    paddingVertical: 16,
   },
-  summaryAmount: { color: '#0F172A', fontSize: 28, fontWeight: '600' },
-  filters: { gap: 8, paddingVertical: 2 },
-  filterText: { color: '#FFFFFF', fontSize: 13, fontWeight: '600' },
-  filterTextOutline: { color: '#0F172A' },
-  card: { gap: 8, padding: 8 },
-  empty: { alignItems: 'center', gap: 8, padding: 24 },
-  title: { color: '#0F172A', fontSize: 16, fontWeight: '600' },
-  copy: { color: '#64748B', fontSize: 14 },
-  amount: { color: '#DE034D', fontSize: 20, fontWeight: '600' },
-  buttonText: { color: '#FFFFFF', fontSize: 13, fontWeight: '600' },
-  outlineText: { color: '#0F172A', fontSize: 13, fontWeight: '600' },
-  fieldLabel: { color: '#64748B', fontSize: 12, fontWeight: '600' },
+  summaryLabel: {
+    color: debtPalette.faint,
+    fontSize: 12,
+    fontWeight: '500',
+    letterSpacing: 0.3,
+    textTransform: 'uppercase',
+  },
+  summaryAmount: {
+    color: debtPalette.ink,
+    fontSize: 30,
+    fontWeight: '600',
+    letterSpacing: -0.5,
+    marginTop: 4,
+  },
+  summaryCopy: { color: debtPalette.muted, fontSize: 14, marginTop: 4 },
+  filters: { flexDirection: 'row', gap: 8, marginTop: 20 },
+  chip: {
+    alignItems: 'center',
+    backgroundColor: colors.card,
+    borderRadius: radii.full,
+    height: 36,
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+  },
+  chipActive: { backgroundColor: debtPalette.ink },
+  chipText: {
+    color: 'rgba(0, 0, 0, 0.55)',
+    fontSize: 14,
+    fontWeight: '500',
+  },
+  chipTextActive: { color: colors.primaryForeground },
+  separator: { height: 8 },
+  loading: { color: debtPalette.faint, fontSize: 14, paddingVertical: 32 },
+  emptyCard: {
+    alignItems: 'center',
+    backgroundColor: colors.card,
+    borderRadius: radii['3xl'],
+    gap: 12,
+    paddingHorizontal: 20,
+    paddingVertical: 40,
+  },
+  emptyText: { color: debtPalette.faint, fontSize: 14, textAlign: 'center' },
+  retryText: { color: debtPalette.ink, fontSize: 14, fontWeight: '600' },
 });
-
-function today() {
-  return new Date().toISOString().slice(0, 10);
-}
-
-function progressFor(debt: Debt) {
-  if (debt.expectedTotal <= 0) return 0;
-  return Math.round(
-    Math.min(100, Math.max(0, (debt.paidAmount / debt.expectedTotal) * 100)),
-  );
-}
-
-function lastActivity(debt: Debt) {
-  const payment = debt.payments
-    .slice()
-    .sort((a, b) => b.paidAt.getTime() - a.paidAt.getTime())[0];
-  const loan = debt.amounts
-    .slice()
-    .sort((a, b) => b.loanDate.getTime() - a.loanDate.getTime())[0];
-  if (!payment && !loan) return null;
-  if (payment && (!loan || payment.paidAt > loan.loanDate)) {
-    return `Abono · ${payment.amount} COP · ${payment.paidAt.toISOString()}`;
-  }
-  return `Préstamo · ${loan?.amount ?? 0} COP · ${loan?.loanDate.toISOString() ?? ''}`;
-}

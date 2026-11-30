@@ -80,5 +80,15 @@
   "amountSaved": "Préstamo agregado",
   "movementUpdated": "Movimiento actualizado",
   "movementDeleted": "Movimiento eliminado",
-  "updated": "Deuda actualizada"
+  "updated": "Deuda actualizada",
+  "loanShort": "Préstamo",
+  "datePlaceholder": "AAAA-MM-DD",
+  "tryAgain": "Intenta nuevamente.",
+  "markPaidTitle": "Marcar deuda como pagada",
+  "markPaidConfirm": "Se registrará el saldo restante como un abono.",
+  "markPaidAction": "Marcar pagada",
+  "paymentFailed": "No se pudo registrar",
+  "amountFailed": "No se pudo agregar",
+  "markPaidFailed": "No se pudo marcar como pagada",
+  "deleteFailed": "No se pudo eliminar"
 }

@@ -80,5 +80,15 @@
   "amountSaved": "Loan added",
   "movementUpdated": "Movement updated",
   "movementDeleted": "Movement deleted",
-  "updated": "Debt updated"
+  "updated": "Debt updated",
+  "loanShort": "Loan",
+  "datePlaceholder": "YYYY-MM-DD",
+  "tryAgain": "Please try again.",
+  "markPaidTitle": "Mark debt as paid",
+  "markPaidConfirm": "The remaining balance will be recorded as a payment.",
+  "markPaidAction": "Mark paid",
+  "paymentFailed": "Could not record the payment",
+  "amountFailed": "Could not add the amount",
+  "markPaidFailed": "Could not mark it as paid",
+  "deleteFailed": "Could not delete it"
 }

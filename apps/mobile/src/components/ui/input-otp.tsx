@@ -5,6 +5,7 @@ import {
   View,
   type ViewProps,
 } from 'react-native';
+import { fonts } from '@/theme';
 
 type InputOTPProps = Omit<TextInputProps, 'maxLength'> & { maxLength?: number };
 
@@ -48,6 +49,7 @@ function InputOTPSeparator({ style, ...props }: ViewProps) {
 
 const styles = StyleSheet.create({
   input: {
+    fontFamily: fonts.regular,
     borderColor: '#D1D5DB',
     borderRadius: 8,
     borderWidth: 1,
@@ -59,6 +61,7 @@ const styles = StyleSheet.create({
   },
   group: { alignItems: 'center', flexDirection: 'row', gap: 8 },
   slot: {
+    fontFamily: fonts.regular,
     borderColor: '#D1D5DB',
     borderRadius: 8,
     borderWidth: 1,

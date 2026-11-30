@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/ui/button';
 import {
   Drawer,
@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/drawer';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Text } from '@/components/ui/text';
 import { api } from '@/lib/api';
 
 const ICONS = ['🍽️', '🚗', '🏨', '🎟️', '🛍️', '💸'];

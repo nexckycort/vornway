@@ -1,5 +1,6 @@
 import type { PropsWithChildren } from 'react';
-import { StyleSheet, Text, View, type ViewProps } from 'react-native';
+import { StyleSheet, View, type ViewProps } from 'react-native';
+import { Text } from '@/components/ui/text';
 
 type ChartConfig = Record<string, { label?: string; color?: string }>;
 function ChartContainer({

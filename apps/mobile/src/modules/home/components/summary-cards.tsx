@@ -1,5 +1,6 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Card } from '@/components/ui/card';
+import { Text } from '@/components/ui/text';
 import { useI18n } from '@/lib/i18n';
 import type { HomeDebt, HomeExpense } from '../home.types';
 import { homeCardStyles } from './home-card';

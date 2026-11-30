@@ -2,8 +2,9 @@ import {
   Ionicons,
   type IoniconsIconName,
 } from '@react-native-vector-icons/ionicons';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/ui/button';
+import { Text } from '@/components/ui/text';
 import { useI18n } from '@/lib/i18n';
 
 export function HomeSection({

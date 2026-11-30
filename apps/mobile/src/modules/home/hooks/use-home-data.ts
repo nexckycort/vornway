@@ -79,15 +79,6 @@ function mapHome(
             : 'Sin saldos pendientes',
       createdAtLabel: date(expense.createdAt),
     })),
-    goals: home.goals.map((goal, index) => ({
-      id: goal.id,
-      title: goal.title,
-      groupName: goal.group.name,
-      saved: money(goal.savedAmount, goal.currency),
-      target: money(goal.targetAmount, goal.currency),
-      progress: Math.max(0, Math.min(100, goal.progress)),
-      tone: index % 2 === 0 ? 'pink' : 'yellow',
-    })),
     debts: home.recentDebts.map((debt) => ({
       id: debt.id,
       counterpartyName: debt.counterpartyName,

@@ -38,12 +38,6 @@ export default function AppTabs() {
       iconName: 'grid-outline',
     },
     {
-      name: 'goals',
-      href: '/goals',
-      label: t('bottomBar.goals'),
-      iconName: 'flag-outline',
-    },
-    {
       name: 'profile',
       href: '/profile',
       label: t('bottomBar.profile'),

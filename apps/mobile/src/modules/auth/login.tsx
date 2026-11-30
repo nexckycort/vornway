@@ -19,7 +19,6 @@ import { useI18n } from '@/lib/i18n';
 const slideImages = [
   require('@/assets/images/login/slide-1.webp'),
   require('@/assets/images/login/slide-2.webp'),
-  require('@/assets/images/login/slide-3.webp'),
 ] as const;
 
 export default function LoginScreen() {
@@ -51,11 +50,6 @@ export default function LoginScreen() {
       image: slideImages[1],
       title: t('login.onboarding.expensesTitle'),
       description: t('login.onboarding.expensesDescription'),
-    },
-    {
-      image: slideImages[2],
-      title: t('login.onboarding.goalsTitle'),
-      description: t('login.onboarding.goalsDescription'),
     },
   ] as const;
 

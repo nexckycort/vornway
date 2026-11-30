@@ -15,7 +15,4 @@ Vornway calcula automáticamente quién le debe a quién. Cuando alguien paga, r
 GASTOS CON AMIGOS Y DEUDAS
 Comparte gastos sueltos con un amigo sin crear un espacio y lleva el control de lo que prestaste o te prestaron.
 
-METAS DE AHORRO
-Crea metas de ahorro para tu próximo viaje y haz seguimiento de tu progreso.
-
 Menos cuentas en el chat y más tiempo para disfrutar. Descarga Vornway y organiza tu próximo plan en grupo.

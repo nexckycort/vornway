@@ -6,7 +6,6 @@ import debts from './debts.json';
 import expenseLineItems from './expense-line-items.json';
 import finances from './finances.json';
 import friendsExpenses from './friends-expenses.json';
-import goals from './goals.json';
 import groupsDetail from './groups-detail.json';
 import groupsExpense from './groups-expense.json';
 import groupsParticipants from './groups-participants.json';
@@ -39,7 +38,6 @@ export const es = {
     participants: groupsParticipants,
     expense: groupsExpense,
   },
-  goals,
   notifications,
   profile,
   converter,

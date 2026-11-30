@@ -1,0 +1,22 @@
+{
+  "title": "Monedas",
+  "subtitle": "Convierte entre monedas con tasas de referencia actualizadas.",
+  "loading": "Cargando convertidor...",
+  "loadErrorTitle": "No se pudo cargar el convertidor",
+  "loadErrorCopy": "Intenta de nuevo en unos segundos.",
+  "header": "Convertidor",
+  "conversion": "Conversión",
+  "lastUpdated": "Última actualización {value}",
+  "noRecentUpdates": "Sin actualizaciones recientes",
+  "approximate": "Aproximado",
+  "amount": "Monto",
+  "from": "Desde",
+  "to": "Hacia",
+  "fromFallback": "Moneda origen",
+  "toFallback": "Moneda destino",
+  "result": "Resultado",
+  "noRateAvailable": "Sin tasa disponible",
+  "sameCurrency": "Misma moneda, no se aplica conversión.",
+  "ratePair": "1 {from} = {amount}",
+  "missingRatePair": "No hay una tasa registrada para {from} -> {to}."
+}

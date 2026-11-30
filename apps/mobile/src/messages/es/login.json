@@ -1,0 +1,15 @@
+{
+  "continueWithGoogle": "Continuar con Google",
+  "redirecting": "Redirigiendo...",
+  "googleError": "No se pudo iniciar sesión con Google. Intenta de nuevo.",
+  "slideProgress": "Diapositiva {current} de {total}",
+  "goToSlide": "Ir a la diapositiva {slide}",
+  "onboarding": {
+    "travelTitle": "Organiza tu viaje sin estrés",
+    "travelDescription": "Desde el itinerario hasta los gastos, todo tu viaje en un solo lugar para que te enfoques en disfrutar.",
+    "expensesTitle": "Gastos en diferentes monedas",
+    "expensesDescription": "Agrega gastos, divide como quieras y olvídate de las cuentas complicadas, incluso viajando entre países.",
+    "goalsTitle": "Haz realidad tus metas",
+    "goalsDescription": "Crea metas de ahorro, haz seguimiento y llega preparado a tu próximo destino."
+  }
+}

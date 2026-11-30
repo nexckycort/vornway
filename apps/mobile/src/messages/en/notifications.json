@@ -1,0 +1,13 @@
+{
+  "title": "Notifications",
+  "loading": "Loading…",
+  "loadFailed": "Could not load notifications",
+  "emptyTitle": "You do not have notifications yet",
+  "emptyCopy": "Start by creating your first adventure and we will notify you about what is new",
+  "inviteAlt": "Invitation",
+  "minutesAgo": "{count}m ago",
+  "hoursAgo": "{count}h ago",
+  "today": "Today",
+  "thisMonth": "This month",
+  "oneMonthAgo": "1 month ago"
+}

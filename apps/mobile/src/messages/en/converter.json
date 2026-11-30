@@ -1,0 +1,22 @@
+{
+  "title": "Currencies",
+  "subtitle": "Convert between currencies using updated reference rates.",
+  "loading": "Loading converter...",
+  "loadErrorTitle": "Could not load the converter",
+  "loadErrorCopy": "Try again in a few seconds.",
+  "header": "Converter",
+  "conversion": "Conversion",
+  "lastUpdated": "Last updated {value}",
+  "noRecentUpdates": "No recent updates",
+  "approximate": "Approximate",
+  "amount": "Amount",
+  "from": "From",
+  "to": "To",
+  "fromFallback": "Source currency",
+  "toFallback": "Target currency",
+  "result": "Result",
+  "noRateAvailable": "No rate available",
+  "sameCurrency": "Same currency, no conversion is applied.",
+  "ratePair": "1 {from} = {amount}",
+  "missingRatePair": "There is no registered rate for {from} -> {to}."
+}

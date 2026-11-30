@@ -1,0 +1,19 @@
+{
+  "title": "Invitación",
+  "acceptFailed": "No se pudo aceptar la invitación",
+  "loadFailed": "No se pudo cargar la invitación",
+  "welcome": "¡Bienvenid@ a {group}!",
+  "existingTitle": "¿Ya estás en este espacio?",
+  "existingCopy": "Encontramos participantes creados previamente que podrían ser tú.",
+  "unassignedEmail": "Sin correo asignado",
+  "itsMe": "Soy yo",
+  "linkAccount": "Vincular cuenta",
+  "linking": "Vinculando...",
+  "or": "o",
+  "continueNew": "Continuar como nuevo participante",
+  "continuing": "Continuando...",
+  "newParticipantTitle": "Continúa como nuevo participante",
+  "newParticipantCopy": "No hay un registro previo para tu cuenta. Puedes crear tu acceso ahora.",
+  "alreadyMember": "Ya eres miembro",
+  "goToGroup": "Ir al espacio"
+}

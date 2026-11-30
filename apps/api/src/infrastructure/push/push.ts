@@ -1,5 +1,4 @@
 import {
-  type Cause,
   Context,
   Data,
   DateTime,
@@ -104,7 +103,7 @@ export class Push extends Context.Service<
         payload: PushNotificationPayload,
       ) =>
         Effect.asVoid(
-          Effect.tryPromise(() =>
+          attempt(() =>
             webpush.sendNotification(
               {
                 endpoint: subscription.endpoint,
@@ -127,7 +126,7 @@ export class Push extends Context.Service<
       ) => {
         const send: Effect.Effect<
           void,
-          HttpClientError.HttpClientError | Cause.UnknownError
+          HttpClientError.HttpClientError | PushError
         > = subscription.userAgent?.startsWith('expo:')
           ? deliverToExpo(subscription, payload)
           : deliverToBrowser(subscription, payload);
@@ -244,6 +243,10 @@ export class Push extends Context.Service<
   );
 }
 
-const isGone = (cause: unknown) =>
-  Predicate.hasProperty(cause, 'statusCode') &&
-  (cause.statusCode === 404 || cause.statusCode === 410);
+const isGone = (error: unknown) => {
+  const cause = error instanceof PushError ? error.cause : error;
+  return (
+    Predicate.hasProperty(cause, 'statusCode') &&
+    (cause.statusCode === 404 || cause.statusCode === 410)
+  );
+};

@@ -6,7 +6,7 @@ import {
   SessionAuth,
   Unauthorized,
 } from '@vornway/contracts/modules/auth/contract';
-import { Effect, Layer } from 'effect';
+import { Data, Effect, Layer } from 'effect';
 import {
   Cookies,
   HttpRouter,
@@ -23,13 +23,8 @@ export const BetterAuthRoutes = HttpRouter.use((router) =>
     const handle = Effect.gen(function* () {
       const request = yield* HttpServerRequest.HttpServerRequest;
       const webRequest = yield* HttpServerRequest.toWeb(request);
-      const response = yield* Effect.tryPromise(() =>
+      const response = yield* callBetterAuth('Better Auth handler failed', () =>
         auth.instance.handler(webRequest),
-      ).pipe(
-        Effect.tapError((error) =>
-          Effect.logError('Better Auth handler failed', error),
-        ),
-        Effect.mapError(() => new AuthUnavailable()),
       );
       return HttpServerResponse.fromWeb(response);
     }).pipe(
@@ -48,6 +43,19 @@ export const BetterAuthRoutes = HttpRouter.use((router) =>
   }),
 );
 
+class BetterAuthError extends Data.TaggedError('BetterAuthError')<{
+  readonly cause: unknown;
+}> {}
+
+const callBetterAuth = <A>(message: string, evaluate: () => Promise<A>) =>
+  Effect.tryPromise({
+    try: evaluate,
+    catch: (cause) => new BetterAuthError({ cause }),
+  }).pipe(
+    Effect.tapError((error) => Effect.logError(message, error.cause)),
+    Effect.mapError(() => new AuthUnavailable()),
+  );
+
 const requireSession = <E, R>(
   auth: Auth['Service'],
   next: Effect.Effect<
@@ -58,18 +66,12 @@ const requireSession = <E, R>(
 ) =>
   Effect.gen(function* () {
     const request = yield* HttpServerRequest.HttpServerRequest;
-    const result = yield* Effect.tryPromise(() =>
+    const result = yield* callBetterAuth('Session verification failed', () =>
       auth.instance.api.getSession({
         headers: new Headers(request.headers),
         returnHeaders: true,
       }),
-    ).pipe(
-      Effect.tapError((error) =>
-        Effect.logError('Session verification failed', error),
-      ),
-      Effect.mapError(() => new AuthUnavailable()),
-      Effect.withSpan('auth.session.verify'),
-    );
+    ).pipe(Effect.withSpan('auth.session.verify'));
     if (!result.response) return yield* new Unauthorized();
 
     const user = result.response.user;

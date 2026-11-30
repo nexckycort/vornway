@@ -39,7 +39,12 @@ export class DatabaseClient extends Context.Service<
             }),
         ),
         (client) =>
-          Effect.ignore(Effect.tryPromise(() => client.$disconnect())),
+          Effect.ignore(
+            Effect.tryPromise({
+              try: () => client.$disconnect(),
+              catch: (cause) => new DatabaseError({ cause }),
+            }),
+          ),
       );
     }),
   );

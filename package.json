@@ -4,7 +4,7 @@
   "license": "MIT",
   "author": "Nestor Cortina <nexckycort@gmail.com>",
   "scripts": {
-    "prepare": "git config core.hooksPath .githooks && effect-tsgo patch --typescript",
+    "prepare": "git config core.hooksPath .githooks && effect-tsgo patch --typescript --tsrs",
     "clean:apps": "bun run -r --parallel --filter='./apps/*' clean",
     "clean:packages": "bun run -r --parallel --filter='./packages/*' clean",
     "clean": "bun run clean:apps & bun run clean:packages & rm -rf node_modules",

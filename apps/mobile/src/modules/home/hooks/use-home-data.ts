@@ -77,10 +77,17 @@ function mapHome(
           : expense.currentUserBalance < 0
             ? `Debes ${money(expense.currentUserBalance, expense.currency)}`
             : 'Sin saldos pendientes',
+      balanceTone:
+        expense.currentUserBalance > 0
+          ? 'positive'
+          : expense.currentUserBalance < 0
+            ? 'negative'
+            : 'neutral',
       createdAtLabel: date(expense.createdAt),
     })),
     debts: home.recentDebts.map((debt) => ({
       id: debt.id,
+      name: debt.name,
       counterpartyName: debt.counterpartyName,
       directionLabel: debt.direction === 'lent' ? 'Te deben' : 'Debes',
       remaining: money(debt.remainingAmount, debt.currency),

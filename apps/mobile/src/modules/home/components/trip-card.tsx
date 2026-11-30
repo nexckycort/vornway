@@ -1,14 +1,8 @@
 import { Image } from 'expo-image';
 import { Pressable, StyleSheet, View } from 'react-native';
-import {
-  Avatar,
-  AvatarFallback,
-  AvatarGroup,
-  AvatarGroupCount,
-  AvatarImage,
-} from '@/components/ui/avatar';
-import { Card } from '@/components/ui/card';
 import { Text } from '@/components/ui/text';
+import { useI18n } from '@/lib/i18n';
+import { colors, radii } from '@/theme';
 import type { HomeTrip } from '../home.types';
 import { homeCardStyles } from './home-card';
 
@@ -19,85 +13,108 @@ export function TripCard({
   trip: HomeTrip;
   onPress?: () => void;
 }) {
+  const { t } = useI18n();
   const avatars =
     trip.members.length <= 2
       ? trip.members
       : [trip.members[0], trip.members[trip.members.length - 1]];
   return (
-    <Pressable onPress={onPress} disabled={!onPress}>
-      <Card style={[homeCardStyles.card, styles.card]}>
-        <View style={styles.imageWrap}>
+    <Pressable
+      onPress={onPress}
+      disabled={!onPress}
+      style={({ pressed }) => [
+        homeCardStyles.card,
+        pressed && homeCardStyles.pressed,
+      ]}
+    >
+      <View style={styles.header}>
+        <View style={styles.identity}>
           {trip.imageUrl ? (
             <Image
               source={trip.imageUrl}
               style={styles.image}
               contentFit="cover"
             />
-          ) : (
-            <Text style={styles.imagePlaceholder}>✈</Text>
-          )}
-        </View>
-        <View style={styles.content}>
-          <Text numberOfLines={1} style={styles.name}>
-            {trip.name}
-          </Text>
-          <View style={styles.dateRow}>
-            {trip.dates ? <Text style={styles.date}>{trip.dates}</Text> : null}
-            {trip.isPersonal ? (
-              <Text style={styles.personal}>Personal</Text>
-            ) : null}
-          </View>
-          {!trip.isPersonal ? (
-            <>
-              <AvatarGroup style={styles.people}>
-                {avatars.map((member) =>
-                  member.image ? (
-                    <Avatar key={member.id} size="sm">
-                      <AvatarImage source={{ uri: member.image }} />
-                    </Avatar>
-                  ) : (
-                    <Avatar key={member.id} size="sm">
-                      <AvatarFallback>{toInitials(member.name)}</AvatarFallback>
-                    </Avatar>
-                  ),
-                )}
-                <AvatarGroupCount size="sm" style={styles.extra}>
-                  +{Math.max(0, trip.members.length - avatars.length)}
-                </AvatarGroupCount>
-              </AvatarGroup>
-              {trip.balanceItems && trip.balanceItems.length > 0 ? (
-                <View style={styles.balanceBlock}>
-                  {trip.balanceLabel ? (
-                    <Text numberOfLines={1} style={styles.balanceLabel}>
-                      {trip.balanceLabel}
-                    </Text>
-                  ) : null}
-                  {trip.balanceItems.map((balance) => (
-                    <Text
-                      key={`${balance.person}-${balance.amount}`}
-                      numberOfLines={1}
-                      style={styles.balance}
-                    >
-                      <Text style={styles.balancePerson}>{balance.person}</Text>{' '}
-                      {balance.amount}
-                    </Text>
-                  ))}
-                  {trip.balanceOverflowLabel ? (
-                    <Text style={styles.overflow}>
-                      {trip.balanceOverflowLabel}
-                    </Text>
-                  ) : null}
-                </View>
-              ) : trip.emptyLabel ? (
-                <Text numberOfLines={1} style={styles.emptyLabel}>
-                  {trip.emptyLabel}
+          ) : null}
+          <View style={styles.titleBlock}>
+            <Text numberOfLines={1} style={styles.name}>
+              {trip.name}
+            </Text>
+            <View style={styles.dateRow}>
+              {trip.dates ? (
+                <Text style={styles.date}>{trip.dates}</Text>
+              ) : null}
+              {trip.isPersonal ? (
+                <Text style={styles.personal}>
+                  {t('groups.form.typePersonal')}
                 </Text>
               ) : null}
-            </>
-          ) : null}
+            </View>
+          </View>
         </View>
-      </Card>
+        {trip.isPersonal ? null : (
+          <View style={styles.people}>
+            {avatars.map((member) =>
+              member.image ? (
+                <Image
+                  key={member.id}
+                  source={member.image}
+                  style={[styles.avatar, styles.avatarStacked]}
+                  contentFit="cover"
+                />
+              ) : (
+                <View
+                  key={member.id}
+                  style={[styles.avatar, styles.avatarStacked]}
+                >
+                  <Text style={styles.avatarText}>
+                    {toInitials(member.name)}
+                  </Text>
+                </View>
+              ),
+            )}
+            <View style={[styles.avatar, styles.extra]}>
+              <Text style={styles.avatarText}>
+                +{Math.max(0, trip.members.length - avatars.length)}
+              </Text>
+            </View>
+          </View>
+        )}
+      </View>
+      {trip.isPersonal ? null : <TripBalances trip={trip} />}
     </Pressable>
+  );
+}
+
+function TripBalances({ trip }: { trip: HomeTrip }) {
+  if (!trip.balanceItems || trip.balanceItems.length === 0) {
+    return trip.emptyLabel ? (
+      <Text style={styles.emptyLabel}>{trip.emptyLabel}</Text>
+    ) : null;
+  }
+  return (
+    <View style={styles.balanceBlock}>
+      {trip.balanceLabel ? (
+        <Text numberOfLines={1} style={styles.balanceLabel}>
+          {trip.balanceLabel}
+        </Text>
+      ) : null}
+      <View style={styles.balanceItems}>
+        {trip.balanceItems.map((balance) => (
+          <Text
+            key={`${balance.person}-${balance.amount}`}
+            numberOfLines={1}
+            style={styles.balance}
+          >
+            <Text style={styles.balancePerson}>{balance.person}</Text>{' '}
+            {balance.amount}
+          </Text>
+        ))}
+      </View>
+      {trip.balanceOverflowLabel ? (
+        <Text style={styles.overflow}>{trip.balanceOverflowLabel}</Text>
+      ) : null}
+    </View>
   );
 }
 
@@ -108,56 +125,81 @@ function toInitials(name: string) {
   return `${parts[0][0] ?? ''}${parts[1][0] ?? ''}`.toUpperCase();
 }
 
+const balanceGreen = '#047857';
+
 const styles = StyleSheet.create({
-  card: { flexDirection: 'row', gap: 14, minHeight: 112 },
-  imageWrap: {
-    width: 82,
-    height: 82,
-    borderRadius: 18,
-    overflow: 'hidden',
-    backgroundColor: '#f8e1e8',
-    alignItems: 'center',
-    justifyContent: 'center',
+  header: {
+    alignItems: 'flex-start',
+    flexDirection: 'row',
+    gap: 12,
+    justifyContent: 'space-between',
   },
-  image: { width: '100%', height: '100%' },
-  imagePlaceholder: { fontSize: 28, color: '#DE034D' },
-  content: { flex: 1, gap: 5 },
-  name: { color: '#202124', fontSize: 16, fontWeight: '600' },
-  date: { color: '#94A3B8', fontSize: 12 },
-  dateRow: { alignItems: 'center', flexDirection: 'row', gap: 8 },
-  personal: {
-    backgroundColor: '#FFF1F5',
-    borderRadius: 999,
-    color: '#DE034D',
-    fontSize: 10,
+  identity: {
+    alignItems: 'flex-start',
+    flex: 1,
+    flexDirection: 'row',
+    gap: 12,
+  },
+  image: { borderRadius: radii['2xl'], height: 48, width: 48 },
+  titleBlock: { flex: 1 },
+  name: {
+    color: colors.foreground,
+    fontSize: 18,
     fontWeight: '600',
+    lineHeight: 28,
+  },
+  dateRow: { alignItems: 'center', flexDirection: 'row', gap: 8, marginTop: 4 },
+  date: { color: colors.foreground, fontSize: 12, lineHeight: 16 },
+  personal: {
+    backgroundColor: '#FFF1F2',
+    borderRadius: radii.full,
+    color: '#E11D48',
+    fontSize: 10,
+    fontWeight: '500',
+    lineHeight: 16,
+    overflow: 'hidden',
     paddingHorizontal: 8,
     paddingVertical: 2,
   },
-  people: { flexDirection: 'row', alignItems: 'center', height: 24 },
+  people: { alignItems: 'center', flexDirection: 'row' },
   avatar: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    borderWidth: 2,
-    borderColor: '#FFFFFF',
-    marginRight: -5,
-  },
-  avatarFallback: {
-    backgroundColor: '#f2d5df',
     alignItems: 'center',
+    backgroundColor: colors.background,
+    borderColor: colors.border,
+    borderRadius: radii.full,
+    borderWidth: 1,
+    height: 32,
     justifyContent: 'center',
+    overflow: 'hidden',
+    width: 32,
   },
-  extra: { color: '#777777', fontSize: 12, marginLeft: 9 },
-  balance: { color: '#626262', fontSize: 12 },
-  balanceBlock: { gap: 4, marginTop: 4 },
-  balanceLabel: { color: '#047857', fontSize: 14, fontWeight: '600' },
-  balancePerson: { color: '#4C4C4C' },
-  overflow: { color: '#64748B', fontSize: 12 },
-  emptyLabel: {
-    color: '#202124',
+  avatarStacked: { marginRight: -6 },
+  avatarText: {
+    color: colors.foreground,
     fontSize: 14,
-    fontWeight: '600',
-    marginTop: 8,
+    fontWeight: '500',
+    lineHeight: 20,
+  },
+  extra: {
+    boxShadow: '0 1px 2px rgba(0, 0, 0, 0.05)',
+    backgroundColor: colors.card,
+  },
+  balanceBlock: { gap: 8, marginTop: 16 },
+  balanceLabel: {
+    color: balanceGreen,
+    fontSize: 16,
+    fontWeight: '500',
+    lineHeight: 24,
+  },
+  balanceItems: { gap: 4 },
+  balance: { color: balanceGreen, fontSize: 12, lineHeight: 16 },
+  balancePerson: { color: '#4C4C4C' },
+  overflow: { color: colors.muted, fontSize: 12, lineHeight: 16 },
+  emptyLabel: {
+    color: colors.foreground,
+    fontSize: 16,
+    fontWeight: '500',
+    lineHeight: 24,
+    marginTop: 16,
   },
 });

@@ -23,5 +23,7 @@
   "debtActive": "Active",
   "debtPaid": "Paid",
   "debtOverdue": "Overdue",
-  "loadError": "Could not load home"
+  "loadError": "Could not load home",
+  "emptyTitle": "Everything starts here",
+  "emptyCopy": "Create your first space and organize your expenses. Vornway is with you every step of the way."
 }

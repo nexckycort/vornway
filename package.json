@@ -16,7 +16,6 @@
   "devDependencies": {
     "@effect/tsgo": "catalog:",
     "@types/bun": "catalog:",
-    "@types/node": "catalog:",
     "bun-types": "catalog:",
     "mprocs": "^0.9.6",
     "portless": "catalog:",

@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
@@ -10,9 +11,15 @@ import * as HttpMiddleware from "effect/http/HttpMiddleware"
 import * as HttpServerError from "effect/http/HttpServerError"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
+import * as HttpTraceContext from "effect/http/HttpTraceContext"
+import * as UrlParams from "effect/http/UrlParams"
 import * as Logger from "effect/Logger"
+import * as IpNetwork from "effect/net/IpNetwork"
+import * as Option from "effect/Option"
+import * as RateLimiter from "effect/persistence/RateLimiter"
 import * as References from "effect/References"
 import * as Scheduler from "effect/Scheduler"
+import { TestClock } from "effect/testing"
 import * as Tracer from "effect/Tracer"
 
 describe("HttpMiddleware", () => {
@@ -113,6 +120,38 @@ describe("HttpMiddleware", () => {
         )
         assert.strictEqual(response.headers.get("access-control-allow-origin"), "*")
         assert.strictEqual(response.headers.get("vary"), "Accept-Language")
+      }))
+
+    it.effect.each(["GET", "OPTIONS"])(
+      "does not call the origin predicate without an Origin header (%s)",
+      (method) =>
+        Effect.gen(function*() {
+          const handler = HttpEffect.toWebHandler(
+            Effect.succeed(HttpServerResponse.empty()).pipe(HttpMiddleware.cors({
+              allowedOrigins: (origin) => origin.endsWith(".example")
+            }))
+          )
+          const response = yield* Effect.promise(() => handler(new Request("http://localhost/", { method })))
+          assert.isTrue(response.ok)
+          assert.isNull(response.headers.get("access-control-allow-origin"))
+          assert.strictEqual(response.headers.get("vary"), "Origin")
+        })
+    )
+
+    it.effect("sends access-control-max-age when maxAge is 0", () =>
+      Effect.gen(function*() {
+        const handler = HttpEffect.toWebHandler(
+          Effect.succeed(HttpServerResponse.empty()).pipe(HttpMiddleware.cors({ maxAge: 0 }))
+        )
+        const response = yield* Effect.promise(() =>
+          handler(
+            new Request("http://localhost/", {
+              method: "OPTIONS",
+              headers: { Origin: "https://client.example" }
+            })
+          )
+        )
+        assert.strictEqual(response.headers.get("access-control-max-age"), "0")
       }))
   })
 
@@ -504,6 +543,35 @@ describe("HttpMiddleware", () => {
       }
     })
 
+    it.effect("keeps a synthesized 5xx span failure redacted after the request completes", () =>
+      Effect.gen(function*() {
+        let serverSpan: Tracer.NativeSpan | undefined
+        const tracer = Tracer.make({
+          span(options) {
+            serverSpan = new Tracer.NativeSpan(options)
+            return serverSpan
+          }
+        })
+        const request = HttpServerRequest.fromWeb(new Request("http://localhost/failure?token=s3cret"))
+
+        yield* HttpMiddleware.tracer(Effect.succeed(HttpServerResponse.empty({ status: 500 }))).pipe(
+          Effect.provideService(HttpServerRequest.HttpServerRequest, request),
+          Effect.provideService(UrlParams.CurrentRedactedNames, ["token"]),
+          Effect.provideService(Tracer.Tracer, tracer)
+        )
+        yield* Effect.yieldNow
+
+        assert(serverSpan !== undefined && serverSpan.status._tag === "Ended")
+        assert.strictEqual(serverSpan.attributes.get("url.full"), "http://localhost/failure?token=REDACTED")
+        const exit = serverSpan.status.exit
+        assert(Exit.isFailure(exit))
+        const error = Cause.squash(exit.cause)
+        assert(error instanceof HttpServerError.HttpServerError)
+        // The message is path-only, so query values never reach exporters through it.
+        assert.strictEqual(error.message, "ResponseError (500 GET /failure)")
+        assert.strictEqual(error.request.url, "/failure?token=REDACTED")
+      }))
+
     it.effect("preserves the stream failure when the sent response is 500", () =>
       Effect.gen(function*() {
         let serverSpan: Tracer.NativeSpan | undefined
@@ -539,6 +607,199 @@ describe("HttpMiddleware", () => {
         if (serverSpan.status._tag === "Ended") {
           assert.deepStrictEqual(serverSpan.status.exit, Exit.fail(streamError))
         }
+      }))
+  })
+
+  describe("forwarded headers", () => {
+    const trustedProxies = [IpNetwork.fromStringUnsafe("10.0.0.0/8")]
+    const observe = Effect.fnUntraced(
+      function*(middleware: HttpMiddleware.HttpMiddleware, peer: string, headers: Record<string, string>) {
+        const app = middleware(
+          HttpServerRequest.HttpServerRequest.use((request) =>
+            Effect.succeed(HttpServerResponse.jsonUnsafe({
+              remoteAddress: Option.getOrUndefined(request.remoteAddress),
+              host: request.headers.host,
+              url: Option.getOrUndefined(HttpServerRequest.toURL(request))?.href
+            }))
+          )
+        )
+        const request = HttpServerRequest.fromWeb(
+          new Request("http://app.test/a", { headers: { host: "app.test", ...headers } })
+        ).modify({ remoteAddress: Option.some(peer) })
+        const response = yield* app.pipe(Effect.provideService(HttpServerRequest.HttpServerRequest, request))
+        return yield* Effect.promise(() => HttpServerResponse.toWeb(response).json())
+      }
+    )
+
+    it.effect.each([
+      {
+        name: "ignores forwarded metadata from an untrusted peer",
+        peer: "203.0.113.9",
+        headers: { "x-forwarded-for": "6.6.6.6", "x-forwarded-host": "evil.test", "x-forwarded-proto": "https" },
+        expected: { remoteAddress: "203.0.113.9", host: "app.test", url: "http://app.test/a" }
+      },
+      {
+        name: "selects the rightmost untrusted hop and its aligned host and proto",
+        peer: "10.0.0.1",
+        headers: {
+          "x-forwarded-for": "6.6.6.6, 198.51.100.7, 10.0.0.2",
+          "x-forwarded-host": "evil.test, b.test, internal.test",
+          "x-forwarded-proto": "http, https, http"
+        },
+        expected: { remoteAddress: "198.51.100.7", host: "b.test", url: "https://b.test/a" }
+      },
+      {
+        name: "keeps the transport host when X-Forwarded-Host does not align with X-Forwarded-For",
+        peer: "10.0.0.1",
+        headers: { "x-forwarded-for": "198.51.100.7", "x-forwarded-host": "a.test, b.test" },
+        expected: { remoteAddress: "198.51.100.7", host: "app.test", url: "http://app.test/a" }
+      },
+      {
+        name: "stops at an invalid entry instead of skipping to attacker-controlled entries",
+        peer: "10.0.0.1",
+        headers: { "x-forwarded-for": "6.6.6.6, unknown, 10.0.0.2", "x-forwarded-host": "a.test, b.test, c.test" },
+        expected: { remoteAddress: "10.0.0.1", host: "app.test", url: "http://app.test/a" }
+      }
+    ])("xForwardedHeaders $name", ({ expected, headers, peer }) =>
+      Effect.gen(function*() {
+        assert.deepStrictEqual(
+          yield* observe(HttpMiddleware.xForwardedHeaders({ trustedProxies }), peer, headers),
+          expected
+        )
+      }))
+
+    it.effect("authorizes against the transport peer, not an address resolved by earlier middleware", () =>
+      Effect.gen(function*() {
+        const outer = HttpMiddleware.xForwardedHeaders({ trustedProxies })
+        const inner = HttpMiddleware.xForwardedHeaders({
+          trustedProxies: [IpNetwork.fromStringUnsafe("198.51.100.0/24")]
+        })
+        assert.deepStrictEqual(
+          yield* observe((app) => outer(inner(app)), "10.0.0.1", {
+            "x-forwarded-for": "6.6.6.6, 198.51.100.7",
+            "x-forwarded-host": "evil.test, b.test",
+            "x-forwarded-proto": "https, http"
+          }),
+          { remoteAddress: "198.51.100.7", host: "b.test", url: "http://b.test/a" }
+        )
+      }))
+  })
+
+  describe("rateLimit", () => {
+    const serve = Effect.fnUntraced(function*(
+      app: Effect.Effect<HttpServerResponse.HttpServerResponse, unknown, HttpServerRequest.HttpServerRequest>,
+      peer: string,
+      middleware?: HttpMiddleware.HttpMiddleware
+    ) {
+      let response: HttpServerResponse.HttpServerResponse | undefined
+      const request = HttpServerRequest.fromWeb(new Request("http://app.test/login", { method: "POST" }))
+        .modify({ remoteAddress: Option.some(peer) })
+      yield* HttpEffect.toHandled(app, (_request, sent) =>
+        Effect.sync(() => {
+          response = sent
+        }), middleware).pipe(Effect.provideService(HttpServerRequest.HttpServerRequest, request))
+      return response!
+    })
+
+    const quotaHeaders = (response: HttpServerResponse.HttpServerResponse) => [
+      response.status,
+      response.headers["ratelimit-limit"],
+      response.headers["ratelimit-remaining"],
+      response.headers["ratelimit-reset"],
+      response.headers["retry-after"]
+    ]
+
+    it.effect("admits requests within the quota and rejects the rest without running the app", () =>
+      Effect.gen(function*() {
+        let handled = 0
+        const app = Effect.sync(() => {
+          handled++
+          return HttpServerResponse.text("ok")
+        })
+        const middleware = HttpMiddleware.rateLimit({
+          limiter: yield* RateLimiter.make,
+          limit: 1,
+          window: "1 minute",
+          key: (request) => Effect.succeed(`login:${Option.getOrElse(request.peerAddress, () => "unknown")}`),
+          exceededResponse: () => HttpServerResponse.text("slow down", { status: 429 })
+        })
+
+        const allowed = yield* serve(app, "203.0.113.9", middleware)
+        // 59.4 seconds remain, which rounds up to 60.
+        yield* TestClock.adjust("600 millis")
+        const rejected = yield* serve(app, "203.0.113.9", middleware)
+
+        assert.deepStrictEqual([allowed, rejected].map(quotaHeaders), [
+          [200, "1", "0", "60", undefined],
+          [429, "1", "0", "60", "60"]
+        ])
+        assert.strictEqual(handled, 1)
+        assert.strictEqual(yield* Effect.promise(() => HttpServerResponse.toWeb(rejected).text()), "slow down")
+      }).pipe(Effect.provide(RateLimiter.layerStoreMemory)))
+
+    it.effect("omits time headers when the window never resets", () =>
+      Effect.gen(function*() {
+        // The app's own Retry-After is kept on an admitted request.
+        const app = Effect.succeed(HttpServerResponse.empty({ status: 503, headers: { "retry-after": "120" } })).pipe(
+          HttpMiddleware.rateLimit({
+            limiter: yield* RateLimiter.make,
+            limit: 1,
+            window: Duration.infinity,
+            key: () => "login"
+          })
+        )
+
+        const responses = [yield* serve(app, "203.0.113.9"), yield* serve(app, "203.0.113.9")]
+
+        assert.deepStrictEqual(responses.map(quotaHeaders), [
+          [503, "1", "0", undefined, "120"],
+          [429, "1", "0", undefined, undefined]
+        ])
+      }).pipe(Effect.provide(RateLimiter.layerStoreMemory)))
+
+    it.effect("propagates store failures", () =>
+      Effect.gen(function*() {
+        const storeError = new RateLimiter.RateLimiterError({
+          reason: new RateLimiter.RateLimitStoreError({ message: "store unavailable" })
+        })
+        const limiter: RateLimiter.RateLimiter = {
+          [RateLimiter.TypeId]: RateLimiter.TypeId,
+          consume: () => Effect.fail(storeError),
+          adaptiveConsume: () => Effect.fail(storeError),
+          adaptiveFeedback: () => Effect.fail(storeError)
+        }
+        const app = Effect.succeed(HttpServerResponse.text("ok")).pipe(
+          HttpMiddleware.rateLimit({ limiter, limit: 20, window: "1 minute", key: () => "login" })
+        )
+        const request = HttpServerRequest.fromWeb(new Request("http://app.test/login"))
+
+        const error = yield* app.pipe(
+          Effect.provideService(HttpServerRequest.HttpServerRequest, request),
+          Effect.flip
+        )
+
+        assert.strictEqual(error, storeError)
+      }))
+  })
+
+  describe("baggage", () => {
+    const tenant = (headers: Record<string, string>) =>
+      HttpMiddleware.baggage(Effect.gen(function*() {
+        const baggage = yield* HttpTraceContext.CurrentBaggage
+        return HttpServerResponse.text(baggage.get("tenant")?.value ?? "none")
+      })).pipe(
+        Effect.provideService(
+          HttpServerRequest.HttpServerRequest,
+          HttpServerRequest.fromWeb(new Request("http://app.test/", { headers }))
+        ),
+        Effect.provideService(HttpTraceContext.CurrentBaggage, HttpTraceContext.baggageFromHeader("tenant=outer")),
+        Effect.flatMap((response) => Effect.promise(() => HttpServerResponse.toWeb(response).text()))
+      )
+
+    it.effect("exposes the request baggage to the handler", () =>
+      Effect.gen(function*() {
+        assert.strictEqual(yield* tenant({ baggage: "tenant=acme" }), "acme")
+        assert.strictEqual(yield* tenant({}), "outer")
       }))
   })
 })

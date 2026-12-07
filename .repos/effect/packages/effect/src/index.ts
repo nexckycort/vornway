@@ -82,6 +82,12 @@ export * as Brand from "./Brand.ts"
 
 /**
  * @stability unstable
+ * @since 4.0.6
+ */
+export * as Bytes from "./Bytes.ts"
+
+/**
+ * @stability unstable
  * @since 4.0.0
  */
 export * as ByteSize from "./ByteSize.ts"
@@ -123,6 +129,12 @@ export * as Chunk from "./Chunk.ts"
 export * as Clock from "./Clock.ts"
 
 /**
+ * @stability experimental
+ * @since 4.1.5
+ */
+export * as Codegen from "./Codegen.ts"
+
+/**
  * @stability stable
  * @since 4.0.0
  */
@@ -157,12 +169,6 @@ export * as Context from "./Context.ts"
  * @since 2.0.0
  */
 export * as Cron from "./Cron.ts"
-
-/**
- * @stability unstable
- * @since 4.0.0
- */
-export * as Crypto from "./Crypto.ts"
 
 /**
  * @stability stable
@@ -243,6 +249,12 @@ export * as Exit from "./Exit.ts"
 export * as Fiber from "./Fiber.ts"
 
 /**
+ * @stability experimental
+ * @since 4.2.1
+ */
+export * as FiberDiagnostics from "./FiberDiagnostics.ts"
+
+/**
  * @stability stable
  * @since 2.0.0
  */
@@ -285,6 +297,12 @@ export * as Formatter from "./Formatter.ts"
 export * as Function from "./Function.ts"
 
 /**
+ * @stability experimental
+ * @since 4.0.0
+ */
+export * as Glob from "./Glob.ts"
+
+/**
  * @stability unstable
  * @since 4.0.0
  */
@@ -319,6 +337,12 @@ export * as HashSet from "./HashSet.ts"
  * @since 2.0.0
  */
 export * as HKT from "./HKT.ts"
+
+/**
+ * @stability experimental
+ * @since 4.0.0
+ */
+export * as IgnoreFile from "./IgnoreFile.ts"
 
 /**
  * @stability stable
@@ -483,6 +507,12 @@ export * as PartitionedSemaphore from "./PartitionedSemaphore.ts"
 export * as Path from "./Path.ts"
 
 /**
+ * @stability unstable
+ * @since 4.0.0
+ */
+export * as PathFilter from "./PathFilter.ts"
+
+/**
  * @stability stable
  * @since 2.0.0
  */
@@ -535,6 +565,12 @@ export * as Queue from "./Queue.ts"
  * @since 4.0.0
  */
 export * as Random from "./Random.ts"
+
+/**
+ * @stability unstable
+ * @since 4.1.3
+ */
+export * as Rational from "./Rational.ts"
 
 /**
  * @stability stable
@@ -699,6 +735,18 @@ export * as ScopedRef from "./ScopedRef.ts"
 export * as Semaphore from "./Semaphore.ts"
 
 /**
+ * @stability unstable
+ * @since 4.0.6
+ */
+export * as SemVer from "./SemVer.ts"
+
+/**
+ * @stability unstable
+ * @since 4.0.6
+ */
+export * as SemVerRange from "./SemVerRange.ts"
+
+/**
  * @stability stable
  * @since 2.0.0
  */
@@ -741,6 +789,12 @@ export * as Struct from "./Struct.ts"
 export * as SubscriptionRef from "./SubscriptionRef.ts"
 
 /**
+ * @stability experimental
+ * @since 4.1.2
+ */
+export * as Supervisor from "./Supervisor.ts"
+
+/**
  * @stability stable
  * @since 2.0.0
  */
@@ -763,6 +817,12 @@ export * as Take from "./Take.ts"
  * @since 4.0.0
  */
 export * as Terminal from "./Terminal.ts"
+
+/**
+ * @stability experimental
+ * @since 4.0.6
+ */
+export * as TextDiff from "./TextDiff.ts"
 
 /**
  * @stability stable

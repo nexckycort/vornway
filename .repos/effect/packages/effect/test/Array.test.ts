@@ -32,6 +32,8 @@ class HashCollision implements Equal.Equal {
 }
 
 describe("Array", () => {
+  const undefinedAsZero = Order.mapInput(Num.Order, (n: number | undefined) => n ?? 0)
+
   it("isCanonicalArrayIndex", () => {
     assert.isTrue(Arr.isCanonicalArrayIndex("0"))
     assert.isTrue(Arr.isCanonicalArrayIndex("4294967294"))
@@ -536,6 +538,8 @@ describe("Array", () => {
 
       deepStrictEqual(Arr.sort(Num.Order)(new Set<number>()), [])
       deepStrictEqual(Arr.sort(Num.Order)(new Set([1, 3, 2])), [1, 2, 3])
+
+      deepStrictEqual(Arr.sort([2, undefined, -1], undefinedAsZero), [-1, undefined, 2])
     })
 
     it("zip", () => {
@@ -1144,6 +1148,11 @@ describe("Array", () => {
     ]
 
     deepStrictEqual(Arr.sortBy()(xs), xs)
+    deepStrictEqual(Arr.sortBy()([2, undefined, 1]), [2, undefined, 1])
+    deepStrictEqual(
+      Arr.sortBy(undefinedAsZero)([2, undefined, -1]),
+      [-1, undefined, 2]
+    )
     deepStrictEqual(sortByNameByAge([]), [])
     deepStrictEqual(sortByNameByAge(xs), [
       { a: "a", b: 1, c: true },
@@ -1286,6 +1295,33 @@ describe("Array", () => {
       pipe(Arr.empty(), Arr.unionWith(Arr.empty(), Equivalence.strictEqual<number>())),
       Arr.empty()
     )
+  })
+
+  it("unionWith compares only self elements with that elements in argument order", () => {
+    const isEquivalent = (self: string, that: number) => self.trim() === that.toFixed()
+    deepStrictEqual(Arr.unionWith([" 2 ", " 1 "], [1, 3, 2, 4], isEquivalent), [" 2 ", " 1 ", 3, 4])
+  })
+
+  it("unionWith supports one-shot iterables", () => {
+    const isEquivalent = (self: string, that: number) => self.trim() === that.toFixed()
+    deepStrictEqual(
+      pipe([" 2 ", " 1 "][Symbol.iterator](), Arr.unionWith([1, 3, 2, 4][Symbol.iterator](), isEquivalent)),
+      [" 2 ", " 1 ", 3, 4]
+    )
+  })
+
+  it("unionWith does not call the equivalence when either input is empty", () => {
+    const isEquivalent = (_self: string, _that: number) => {
+      assert.fail("The equivalence must not be called for an empty input")
+    }
+    deepStrictEqual(Arr.unionWith([], [1, 2], isEquivalent), [1, 2])
+    deepStrictEqual(Arr.unionWith(["1", "2"], [], isEquivalent), ["1", "2"])
+    deepStrictEqual(Arr.unionWith([], [], isEquivalent), [])
+  })
+
+  it("unionWith treats holes in self as undefined", () => {
+    const self = globalThis.Array<undefined>(1)
+    deepStrictEqual(Arr.unionWith(self, [undefined], Equivalence.strictEqual<undefined>()), [undefined])
   })
 
   it("intersectionWith", () => {

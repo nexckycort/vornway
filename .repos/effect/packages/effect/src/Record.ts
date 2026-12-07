@@ -821,8 +821,9 @@ export const filter: {
   ): Record<ReadonlyRecord.NonLiteralKey<K>, A> => {
     const out: Record<string, A> = empty()
     for (const key of keys(self)) {
-      if (predicate(self[key], key)) {
-        InternalRecord.assignProperty(out, key, self[key])
+      const value = self[key]
+      if (predicate(value, key)) {
+        InternalRecord.assignProperty(out, key, value)
       }
     }
     return out
@@ -1181,12 +1182,29 @@ export const isSubrecord: {
 /**
  * Reduces a record to a single value by combining its entries with a specified function.
  *
+ * **Details**
+ *
+ * The reducer function receives the accumulator, the current value, and the
+ * key of the current entry.
+ *
  * **Example** (Reducing record values)
  *
  * ```ts import.meta.vitest
  * import { Record } from "effect"
  *
  * Record.reduce({ a: 1, b: 2, c: 3 }, 0, (acc, value) => acc + value) // => 6
+ * ```
+ *
+ * **Example** (Using the key in the reducer)
+ *
+ * ```ts import.meta.vitest
+ * import { Record } from "effect"
+ *
+ * Record.reduce(
+ *   { a: 1, b: 2, c: 3 },
+ *   "",
+ *   (acc, value, key) => (acc === "" ? `${key}${value}` : `${acc}-${key}${value}`)
+ * ) // => "a1-b2-c3"
  * ```
  *
  * @stability stable
@@ -1586,8 +1604,9 @@ export const findFirst: {
     const k = keys(self)
     for (let i = 0; i < k.length; i++) {
       const key = k[i]
-      if (f(self[key], key)) {
-        return Option.some([key, self[key]])
+      const value = self[key]
+      if (f(value, key)) {
+        return Option.some([key, value])
       }
     }
     return Option.none()

@@ -47,6 +47,34 @@ describe("Sink", () => {
         deepStrictEqual(Cause.squash(abortReason as Cause.Cause<Error>), error)
       }))
 
+    it.effect("fromWritableStream - pipeThrough aborts with the upstream failure", () =>
+      Effect.gen(function*() {
+        const error = new Error("upstream failed")
+        let abortReason: unknown = undefined
+        let closes = 0
+        const writable = new WritableStream<number>({
+          close() {
+            closes++
+          },
+          abort(reason) {
+            abortReason = reason
+          }
+        })
+        const exit = yield* Stream.make(1).pipe(
+          Stream.concat(Stream.fail(error)),
+          Stream.pipeThrough(Sink.fromWritableStream({
+            evaluate: () => writable,
+            onError: (cause) => cause
+          })),
+          Stream.runDrain,
+          Effect.exit
+        )
+
+        assertExitFailure(exit, Cause.fail(error))
+        strictEqual(closes, 0)
+        deepStrictEqual(abortReason, Cause.fail(error))
+      }))
+
     it.effect("fromWritableStream - aborts instead of closing on interruption", () =>
       Effect.gen(function*() {
         const started = yield* Deferred.make<void>()
@@ -76,6 +104,40 @@ describe("Sink", () => {
 
         strictEqual(closes, 0)
         strictEqual(abortReason === undefined, false)
+      }))
+
+    it.effect("fromWritableStream - fails when the destination errors during an upstream read", () =>
+      Effect.gen(function*() {
+        const error = new Error("destination failed")
+        const pending = yield* Deferred.make<void>()
+        let controller!: WritableStreamDefaultController
+        let cancels = 0
+        const readable = new ReadableStream<string>({
+          pull() {
+            Deferred.doneUnsafe(pending, Effect.void)
+          },
+          cancel() {
+            cancels++
+          }
+        }, { highWaterMark: 0 })
+        const writable = new WritableStream<string>({
+          start(c) {
+            controller = c
+          }
+        })
+        const fiber = yield* Stream.fromReadableStream({ evaluate: () => readable, onError: (cause) => cause }).pipe(
+          Stream.run(Sink.fromWritableStream({ evaluate: () => writable, onError: (cause) => ({ cause }) })),
+          Effect.forkChild
+        )
+
+        yield* Deferred.await(pending)
+        controller.error(error)
+        const exit = yield* Fiber.await(fiber)
+
+        assertExitFailure(exit, Cause.fail({ cause: error }))
+        strictEqual(cancels, 1)
+        strictEqual(readable.locked, false)
+        strictEqual(writable.locked, false)
       }))
   })
 
@@ -204,7 +266,23 @@ describe("Sink", () => {
       }))
   })
 
+  describe("collect", () => {
+    it.effect("collects a large input chunk", () =>
+      Effect.gen(function*() {
+        const values = Array.makeBy(200000, (i) => i)
+        const result = yield* Stream.fromArray(values).pipe(Stream.run(Sink.collect<number>()))
+        deepStrictEqual(result, values)
+      }))
+  })
+
   describe("take", () => {
+    it.effect("collects a large input chunk", () =>
+      Effect.gen(function*() {
+        const values = Array.makeBy(200000, (i) => i)
+        const result = yield* Stream.fromArray(values).pipe(Stream.run(Sink.take<number>(values.length)))
+        deepStrictEqual(result, values)
+      }))
+
     it.effect("normalizes the element count", () =>
       Effect.gen(function*() {
         const results = yield* Effect.all([

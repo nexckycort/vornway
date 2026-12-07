@@ -17,8 +17,10 @@ import * as Cause from "./Cause.ts"
 import * as Context from "./Context.ts"
 import * as Effect from "./Effect.ts"
 import { pipe } from "./Function.ts"
+import * as Glob from "./internal/glob.ts"
 import * as Layer from "./Layer.ts"
 import * as Option from "./Option.ts"
+import * as PathFilter from "./PathFilter.ts"
 import { badArgument, type PlatformError, systemError } from "./PlatformError.ts"
 import { hasProperty } from "./Predicate.ts"
 import type * as Pull from "./Pull.ts"
@@ -130,13 +132,50 @@ export interface FileSystem {
     gid: number
   ) => Effect.Effect<void, PlatformError>
   /**
-   * Glob a directory.
+   * Finds the paths under `root` that a `PathFilter` keeps.
+   *
+   * **Details**
+   *
+   * `input` is any `PathFilter.Input`. A string such as `"src/**\/*.ts"` is a
+   * `Glob` pattern that selects paths, a `!` string excludes them, and a list
+   * mixes both, so `["**\/*.ts", "!**\/*.test.ts"]` finds the `.ts` files
+   * outside tests. Wildcards in selecting strings skip names that start with
+   * `.` unless the pattern segment does; build the selection with
+   * `PathFilter.select` and `dot: true` to include them. Combine a selection
+   * with ignore files through `PathFilter.restrict`.
+   *
+   * Results are `/`-separated paths relative to `root`, visited depth-first
+   * with each directory's entries sorted by name; `root` itself is never a
+   * result. Directories are only read where a rule could keep something
+   * inside, and leading literal names, such as `src` in `src/**\/*.ts`, are
+   * looked up rather than listed. A link to a directory is followed only by
+   * a rule that names it through literal or wildcard segments, never through
+   * `**` or an inherited inclusion. Rules see each entry's own type, so `link/`
+   * never matches a link to a directory. Entries whose type cannot be
+   * determined, such as broken links, are treated as files.
+   *
+   * Read failures at the root or a looked-up directory propagate. A missing
+   * root returns an empty result; unreadable directories found by listing are
+   * skipped.
+   *
+   * **Gotchas**
+   *
+   * Wildcard matching is case-sensitive. Looked-up names use `stat`, so their
+   * case sensitivity follows the file system and results keep the pattern's
+   * spelling. Use `exists` to check `root` itself.
+   *
+   * A single absolute pattern, such as `"/abs/dir/**"`, is the one exception
+   * to root-relative results: it ignores `root` and returns absolute paths,
+   * and `dir/**` includes `dir` itself, as `"/"` and `"/**"` include the
+   * filesystem root. Everywhere else patterns are relative
+   * to `root`: an absolute pattern inside a list, after `!`, in
+   * `PathFilter.select` or `PathFilter.restrict`, as well as a `..` segment,
+   * an escaped `/` or a UNC path, makes the effect die.
    */
   readonly glob: (
-    pattern: string,
+    input: PathFilter.Input,
     options?: {
       readonly root?: string | undefined
-      readonly exclude?: ReadonlyArray<string> | undefined
     }
   ) => Effect.Effect<Array<string>, PlatformError>
   /**
@@ -152,6 +191,13 @@ export interface FileSystem {
     fromPath: string,
     toPath: string
   ) => Effect.Effect<void, PlatformError>
+  /**
+   * Get information about a file at `path` without following symbolic links.
+   * See `File.Info` for metadata limits.
+   */
+  readonly lstat: (
+    path: string
+  ) => Effect.Effect<File.Info, PlatformError>
   /**
    * Create a directory at `path`. You can optionally specify the mode and
    * whether to recursively create nested directories.
@@ -248,6 +294,22 @@ export interface FileSystem {
     }
   ) => Effect.Effect<Array<string>, PlatformError>
   /**
+   * Lists a directory with the type of each entry.
+   *
+   * **Details**
+   *
+   * Returns the same bare names as `readDirectory(path)`, excluding `.` and
+   * `..`, in no particular order. Types describe entries, not symlink targets.
+   * `"Unknown"` is allowed when the listing cannot determine the type, and
+   * `glob` then falls back to `stat`.
+   *
+   * **Gotchas**
+   *
+   * Wrappers that change `readDirectory`, such as by prefixing paths, must
+   * apply the same change here for `glob` to list the correct directory.
+   */
+  readonly readDirectoryEntries: (path: string) => Effect.Effect<ReadonlyArray<DirectoryEntry>, PlatformError>
+  /**
    * Read the contents of a file.
    */
   readonly readFile: (
@@ -273,7 +335,8 @@ export interface FileSystem {
     path: string
   ) => Effect.Effect<string, PlatformError>
   /**
-   * Remove a file or directory.
+   * Remove a file or directory. A directory must be empty unless `recursive`
+   * is `true`.
    */
   readonly remove: (
     path: string,
@@ -479,6 +542,21 @@ export type OpenFlag =
 export const FileSystem: Context.Service<FileSystem, FileSystem> = Context.Service("effect/FileSystem")
 
 /**
+ * A directory entry with its type, independent of any symlink target.
+ * `"Unknown"` means the listing could not determine the type.
+ *
+ * @see {@link FileSystem} `readDirectoryEntries`, which returns these entries
+ *
+ * @stability unstable
+ * @category models
+ * @since 4.0.0
+ */
+export interface DirectoryEntry {
+  readonly name: string
+  readonly type: File.Type
+}
+
+/**
  * Creates a FileSystem implementation from a partial implementation.
  *
  * **When to use**
@@ -490,8 +568,10 @@ export const FileSystem: Context.Service<FileSystem, FileSystem> = Context.Servi
  * **Details**
  *
  * This function takes a partial FileSystem implementation and automatically provides
- * default implementations for `exists`, `readFileString`, `stream`, `sink`, and
- * `writeFileString` methods based on the provided core methods.
+ * default implementations for `exists`, `glob`, `readFileString`, `stream`, `sink`,
+ * and `writeFileString` methods based on the provided core methods. `glob` walks
+ * the tree with `readDirectoryEntries`, using `stat` and `readLink` for entries
+ * whose type is `"Unknown"`.
  *
  * @see {@link makeNoop} for a testing stub that accepts method overrides without requiring a complete implementation
  * @see {@link layerNoop} for providing a no-op `FileSystem` as a `Layer` in tests
@@ -501,11 +581,12 @@ export const FileSystem: Context.Service<FileSystem, FileSystem> = Context.Servi
  * @since 4.0.0
  */
 export const make = (
-  impl: Omit<FileSystem, typeof TypeId | "exists" | "readFileString" | "stream" | "sink" | "writeFileString">
+  impl: Omit<FileSystem, typeof TypeId | "exists" | "glob" | "readFileString" | "stream" | "sink" | "writeFileString">
 ): FileSystem =>
   FileSystem.of({
     ...impl,
     [TypeId]: TypeId,
+    glob: Glob.make(impl, PathFilter),
     exists: (path) =>
       pipe(
         impl.access(path),
@@ -662,14 +743,17 @@ export const makeNoop = (fileSystem: Partial<FileSystem>): FileSystem =>
     copyFile(path) {
       return Effect.fail(notFound("copyFile", path))
     },
-    glob(pattern) {
-      return Effect.fail(notFound("glob", pattern))
+    glob(_, options) {
+      return Effect.fail(notFound("glob", options?.root ?? "."))
     },
     exists() {
       return Effect.succeed(false)
     },
     link(path) {
       return Effect.fail(notFound("link", path))
+    },
+    lstat(path) {
+      return Effect.fail(notFound("lstat", path))
     },
     makeDirectory() {
       return Effect.die("not implemented")
@@ -691,6 +775,9 @@ export const makeNoop = (fileSystem: Partial<FileSystem>): FileSystem =>
     },
     readDirectory(path) {
       return Effect.fail(notFound("readDirectory", path))
+    },
+    readDirectoryEntries(path) {
+      return Effect.fail(notFound("readDirectoryEntries", path))
     },
     readFile(path) {
       return Effect.fail(notFound("readFile", path))

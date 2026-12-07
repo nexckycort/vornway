@@ -11,7 +11,9 @@ import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
+import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+import { gzipSync } from "node:zlib"
 
 const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` })
 const object = (properties: Record<string, unknown>, required: ReadonlyArray<string> = []) => ({
@@ -276,9 +278,9 @@ const cases: ReadonlyArray<Case> = [
 
 const openAiConfig = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
-  const config = Schema.decodeUnknownSync(Config.CodegenConfig)(Yaml.parse(
+  const config = Schema.decodeUnknownSync(Config.CodegenConfig)(Result.getOrThrow(Yaml.parse(
     yield* fs.readFileString(new URL("../../../ai/openai/codegen.yaml", import.meta.url).pathname)
-  ))
+  )))
   // Patches addressing individual OpenAI components cannot apply to these fixtures,
   // but document-level patches (such as the OpenAPI version) still shape generation.
   const patches = config.patchList.filter((patch) => !patch.includes("\"/components/"))
@@ -352,6 +354,24 @@ describe("SpecFetcher", () => {
         HttpClient.HttpClient,
         HttpClient.make((request) =>
           Effect.succeed(HttpClientResponse.fromWeb(request, new Response("Not Found", { status: 404 })))
+        )
+      )),
+      Layer.provide(NodeServices.layer)
+    ))))
+
+  it.effect("decompresses a gzipped spec URL", () =>
+    Effect.gen(function*() {
+      const fetcher = yield* SpecFetcher.SpecFetcher
+      const spec = yield* fetcher.fetch(Config.SpecSource.Url("https://example.com/openapi.json.gz"), "anthropic")
+      assert.deepStrictEqual(spec, { openapi: "3.1.0", paths: {} })
+    }).pipe(Effect.provide(SpecFetcher.layer.pipe(
+      Layer.provide(Layer.succeed(
+        HttpClient.HttpClient,
+        HttpClient.make((request) =>
+          Effect.succeed(HttpClientResponse.fromWeb(
+            request,
+            new Response(gzipSync(JSON.stringify({ openapi: "3.1.0", paths: {} })))
+          ))
         )
       )),
       Layer.provide(NodeServices.layer)

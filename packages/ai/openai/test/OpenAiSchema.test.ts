@@ -55,6 +55,18 @@ describe("OpenAiSchema", () => {
     assert.strictEqual(decoded.reasoning?.effort, "max")
   })
 
+  it("accepts safety and prompt cache retention request options", () => {
+    const decoded = Schema.decodeUnknownSync(OpenAiSchema.CreateResponse)({
+      safety_identifier: "user-hash-123",
+      prompt_cache_retention: "24h"
+    })
+
+    assert.deepStrictEqual(decoded, {
+      safety_identifier: "user-hash-123",
+      prompt_cache_retention: "24h"
+    })
+  })
+
   it("decodes a representative response payload", () => {
     const decoded = Schema.decodeUnknownSync(OpenAiSchema.Response)({
       ...makeResponse(),
@@ -464,7 +476,8 @@ describe("OpenAiSchema", () => {
             response,
             Stream.make(failed)
           ]),
-        createEmbedding: () => Effect.die("unexpected")
+        createEmbedding: () => Effect.die("unexpected"),
+        createTranscription: () => Effect.die("unexpected")
       })
     )
 

@@ -8,7 +8,7 @@ import * as Effect from "../../Effect.ts"
 import * as Equal from "../../Equal.ts"
 import * as Exit from "../../Exit.ts"
 import * as Fiber from "../../Fiber.ts"
-import { identity } from "../../Function.ts"
+import { constVoid, identity } from "../../Function.ts"
 import { scopeAddFinalizerUnsafe, scopeRemoveFinalizerUnsafe } from "../../internal/effect.ts"
 import * as Latch from "../../Latch.ts"
 import * as Metric from "../../Metric.ts"
@@ -20,6 +20,7 @@ import * as Schedule from "../../Schedule.ts"
 import * as Schema from "../../Schema.ts"
 import * as SchemaIssue from "../../SchemaIssue.ts"
 import * as Scope from "../../Scope.ts"
+import type { PersistenceError } from "../ClusterError.ts"
 import { AlreadyProcessingMessage, EntityNotAssignedToRunner, MailboxFull, MalformedMessage } from "../ClusterError.ts"
 import * as ClusterMetrics from "../ClusterMetrics.ts"
 import { isUninterruptibleForServer, Persisted, WithTransaction } from "../ClusterSchema.ts"
@@ -37,7 +38,8 @@ import type { ShardId } from "../ShardId.ts"
 import type { Sharding } from "../Sharding.ts"
 import { ShardingConfig } from "../ShardingConfig.ts"
 import * as Snowflake from "../Snowflake.ts"
-import { CurrentActivationScope } from "./entityActivation.ts"
+import * as ClusterAbandon from "./clusterAbandon.ts"
+import { CurrentActivationScope, CurrentRetirementLatch } from "./entityActivation.ts"
 import { EntityReaper } from "./entityReaper.ts"
 import { acquireEntity, releaseEntity } from "./interruptors.ts"
 import { ResourceMap } from "./resourceMap.ts"
@@ -67,6 +69,9 @@ export interface EntityManager {
   readonly interruptShard: (shardId: ShardId, options?: {
     readonly force?: boolean
   }) => Effect.Effect<void>
+  // Whether any of the shard's entities are still open, including those that
+  // `interruptShard` is waiting on
+  readonly hasServersUnsafe: (shardId: ShardId) => boolean
 
   readonly activeEntityCount: Effect.Effect<number>
 }
@@ -111,11 +116,15 @@ export type EntityState = {
     /** Set when the request should not outlive its caller. */
     callerScope?: Scope.Scope | undefined
     transaction?: RequestTransaction | undefined
+    /** Set when an interrupt arrives while no handlers are ready. */
+    interrupted?: boolean | undefined
+    /** The handler generation the remembered interrupt was last sent to. */
+    interruptSentTo?: EntityState["write"] | undefined
   }>
   lastActiveCheck: number
   write: RpcServer.RpcServer<any>["write"]
   readonly keepAliveLatch: Latch.Latch
-  keepAliveEnabled: boolean
+  keepAliveRequestId: Snowflake.Snowflake | undefined
 }
 
 /**
@@ -137,9 +146,23 @@ export const make = Effect.fnUntraced(function*<
     readonly maxIdleTime?: Input | undefined
     readonly concurrency?: number | "unbounded" | undefined
     readonly mailboxCapacity?: number | "unbounded" | undefined
+    readonly mailboxMetrics?: boolean | undefined
     readonly disableFatalDefects?: boolean | undefined
     readonly defectRetryPolicy?: Schedule.Schedule<any, unknown, never, never> | undefined
     readonly spanAttributes?: Record<string, string> | undefined
+    /**
+     * Called once a retiring entity stops accepting requests, so callers
+     * waiting on requests it has not started can be released.
+     */
+    readonly abandonUndelivered: (
+      address: EntityAddress,
+      isDelivered: (requestId: Snowflake.Snowflake) => boolean
+    ) => Effect.Effect<void>
+    /**
+     * Whether this runner still owns the shard, checked before storing the
+     * final reply of a persisted request.
+     */
+    readonly isShardOwned: (shardId: ShardId) => Effect.Effect<boolean>
   }
 ) {
   const config = yield* ShardingConfig
@@ -147,22 +170,74 @@ export const make = Effect.fnUntraced(function*<
   const managerScope = yield* Effect.scope
   const storageEnabled = options.storage !== MessageStorage.noop
   const mailboxCapacity = options.mailboxCapacity ?? config.entityMailboxCapacity
+  const mailboxMetrics = options.mailboxMetrics ?? config.entityMailboxMetrics
   const clock = yield* Clock
   const context = yield* Effect.context<Rpc.Services<Rpcs> | Rpc.Middleware<Rpcs> | RX>()
   const defectRetryPolicy = options.defectRetryPolicy
     ? Schedule.concat(options.defectRetryPolicy, defaultRetryPolicy)
     : defaultRetryPolicy
-  const retryDriver = yield* Schedule.toStepWithSleep(defectRetryPolicy)
+  const newRestartStep = Schedule.toStepWithSleep(defectRetryPolicy)
   const entityRpcs = new Map(entity.protocol.requests)
+
+  // The series reads the mailbox size on snapshot, so delivery does no extra work.
+  const registerMailboxSize = (address: EntityAddress, activeRequests: EntityState["activeRequests"]) =>
+    Metric.registerUnsafe(
+      Metric.withAttributes(ClusterMetrics.entityMailboxSize, {
+        type: entity.type,
+        id: address.entityId,
+        shard: address.shardId.toString()
+      }),
+      context as Context.Context<never>,
+      {
+        get: () => ({ value: BigInt(activeRequests.size) }),
+        update: constVoid,
+        modify: constVoid
+      }
+    )
 
   // add internal rpcs
   entityRpcs.set(KeepAliveRpc._tag, KeepAliveRpc as any)
+
+  const reaper = yield* EntityReaper
+  const maxIdleTime = Duration.toMillis(
+    Duration.fromInputUnsafe(options.maxIdleTime ?? config.entityMaxIdleTime)
+  )
+  const reapable = Number.isFinite(maxIdleTime)
 
   const activeServers = new Map<EntityId, EntityState>()
   // Entities finishing their in-flight requests after removal, which still
   // accept interrupts and acks
   const drainingServers = new Map<EntityId, EntityState>()
-  const serverCloseLatches = new Map<EntityAddress, {
+  // Mailboxes of every resident entity, including draining ones. Unlike the
+  // server maps it is not keyed by entity id, which can be resident on several
+  // shards at once.
+  const residentMailboxes = new Set<EntityState["activeRequests"]>()
+
+  // Registered before the entities resource map, so the series is removed
+  // only after every entity has drained on shutdown.
+  yield* Effect.acquireRelease(
+    Effect.sync(() =>
+      Metric.registerUnsafe(
+        Metric.withAttributes(ClusterMetrics.entityMailboxSizeMax, { type: entity.type }),
+        context as Context.Context<never>,
+        {
+          get: () => {
+            let max = 0
+            for (const mailbox of residentMailboxes) {
+              if (mailbox.size > max) max = mailbox.size
+            }
+            return { value: BigInt(max) }
+          },
+          update: constVoid,
+          modify: constVoid
+        }
+      )
+    ),
+    (registration) => Effect.sync(registration.remove)
+  )
+
+  const serverCloseLatches = new Set<{
+    readonly address: EntityAddress
     readonly closed: Latch.Latch
     readonly force: Latch.Latch
     closing: boolean
@@ -191,15 +266,30 @@ export const make = Effect.fnUntraced(function*<
     const endLatch = Latch.makeUnsafe()
     const keepAliveLatch = Latch.makeUnsafe()
     const closeLatches = {
+      address,
       closed: Latch.makeUnsafe(),
       force: Latch.makeUnsafe(),
       closing: false
     }
 
+    // Finalizers run in reverse, so the mailbox series and the resident
+    // mailbox are removed only after the drain finalizer below has finished.
+    const activeRequests: EntityState["activeRequests"] = new Map()
+    // Drops a request that has left this entity, starting the idle timer when
+    // it was the last one.
+    const removeActiveRequest = (requestId: Snowflake.Snowflake) => {
+      activeRequests.delete(requestId)
+      if (activeRequests.size === 0) {
+        state.lastActiveCheck = clock.currentTimeMillisUnsafe()
+      }
+    }
+    let mailboxSeries: Metric.Registration | undefined
     yield* Scope.addFinalizer(
       scope,
       Effect.sync(() => {
         releaseEntity(address)
+        mailboxSeries?.remove()
+        residentMailboxes.delete(activeRequests)
       })
     )
 
@@ -207,15 +297,37 @@ export const make = Effect.fnUntraced(function*<
     yield* Scope.addFinalizerExit(
       scope,
       () => {
-        serverCloseLatches.get(address)?.closed.openUnsafe()
-        serverCloseLatches.delete(address)
+        closeLatches.closed.openUnsafe()
+        serverCloseLatches.delete(closeLatches)
         return Effect.void
       }
     )
 
-    const activeRequests: EntityState["activeRequests"] = new Map()
     const retired = Latch.makeUnsafe()
     const isActive = () => !retired.isOpen()
+
+    // Per-activation restart backoff, reset when a request completes.
+    let restartStep: Effect.Success<typeof newRestartStep> | undefined
+    const restartDelay = Effect.gen(function*() {
+      restartStep ??= yield* newRestartStep
+      yield* restartStep(void 0)
+    })
+
+    // An interrupted request is not run again. The server answers the
+    // interrupt as it would for a request without a running handler. Each
+    // generation receives it at most once, and the flag stays so a later
+    // generation still applies it if this one fails first.
+    const writeInterrupt = (
+      request: {
+        readonly message: Message.IncomingRequestLocal<any>
+        interruptSentTo?: EntityState["write"] | undefined
+      },
+      write: EntityState["write"]
+    ): Effect.Effect<void> => {
+      if (request.interruptSentTo === write) return Effect.void
+      request.interruptSentTo = write
+      return write(0, interruptEnvelope(request))
+    }
 
     // Replay previously dispatched requests before admitting new work.
     const replay = Effect.fnUntraced(function*(write: EntityState["write"]) {
@@ -223,7 +335,9 @@ export const make = Effect.fnUntraced(function*<
       for (const request of activeRequests.values()) {
         if (!request.delivered) continue
         request.sentExit = false
-        yield* write(0, requestEnvelope(request), requestWriteOptions(request))
+        yield* request.interrupted
+          ? writeInterrupt(request, write)
+          : write(0, requestEnvelope(request), requestWriteOptions(request))
       }
     })
 
@@ -237,6 +351,7 @@ export const make = Effect.fnUntraced(function*<
           Context.add(CurrentRunnerAddress, options.runnerAddress),
           Context.add(KeepAliveLatch, keepAliveLatch),
           Context.add(CurrentActivationScope, scope),
+          Context.add(CurrentRetirementLatch, retired),
           Context.add(Scope.Scope, handlerScope),
           Context.add(CurrentLogAnnotations, {})
         )
@@ -250,11 +365,9 @@ export const make = Effect.fnUntraced(function*<
         ) as Effect.Effect<Context.Context<Rpc.ToHandler<Rpcs>>>)
 
         const server = yield* RpcServer.makeNoSerialization(entity.protocol, {
-          spanPrefix: entity.type,
           spanAttributes: {
             ...options.spanAttributes,
-            "entity.type": entity.type,
-            "entity.id": address.entityId
+            "effect.cluster.entity.id": address.entityId
           },
           concurrency: options.concurrency ?? 1,
           disableFatalDefects: options.disableFatalDefects,
@@ -272,28 +385,31 @@ export const make = Effect.fnUntraced(function*<
                   return Effect.void
                 }
 
-                // For durable messages, ignore interrupts during shutdown.
-                // They will be retried when the entity is restarted.
-                // Also, if the request is uninterruptible, we ignore the
-                // interrupt.
                 const persisted = storageEnabled && Context.get(request.message.annotations, Persisted)
-                if (
-                  persisted &&
-                  Exit.hasInterrupts(response.exit) &&
-                  (isShuttingDown || request.terminating || isUninterruptibleForServer(request.message.annotations))
-                ) {
-                  if (!isShuttingDown && !request.terminating) {
+                if (persisted && Exit.isFailure(response.exit) && Cause.hasInterrupts(response.exit.cause)) {
+                  // A durable request interrupted by shutdown, or abandoned
+                  // because this owner can no longer serve it, is left for
+                  // replay instead of being answered.
+                  const abandoned = ClusterAbandon.isCause(response.exit.cause) &&
+                    (!isActive() || !options.sharding.hasShardId(address.shardId))
+                  if (isShuttingDown || request.terminating || abandoned) {
+                    removeActiveRequest(Snowflake.Snowflake(response.requestId))
+                    return options.storage.unregisterReplyHandler(request.message.envelope.requestId)
+                  }
+                  // An uninterruptible request ignores the interrupt and runs again.
+                  if (isUninterruptibleForServer(request.message.annotations)) {
                     request.sentExit = false
                     return server.write(0, requestEnvelope(request), requestWriteOptions(request)).pipe(
                       Effect.setContext(handlerContext),
                       Effect.forkIn(handlerScope)
                     )
                   }
-                  activeRequests.delete(Snowflake.Snowflake(response.requestId))
-                  return options.storage.unregisterReplyHandler(request.message.envelope.requestId)
                 }
-                const save = retryRespond(
-                  4,
+                // A failed save can abort the request transaction, so a retry
+                // could store a success outside it. Save once and let the
+                // failed transaction replay the request.
+                const write = retryRespond(
+                  persisted && request.transaction && Exit.isSuccess(response.exit) ? 0 : 4,
                   Effect.suspend(() =>
                     request.message.respond(
                       new Reply.WithExit({
@@ -304,18 +420,61 @@ export const make = Effect.fnUntraced(function*<
                     )
                   )
                 )
+                // A runner that lost the shard must not decide the stored
+                // result. A rejection is not retried.
+                let fenced = false
+                const save = !persisted ? write : Effect.flatMap(
+                  options.isShardOwned(address.shardId),
+                  (owned): Effect.Effect<void, MalformedMessage | PersistenceError | EntityNotAssignedToRunner> => {
+                    if (owned) return write
+                    fenced = true
+                    return Effect.fail(new EntityNotAssignedToRunner({ address }))
+                  }
+                )
+                // Leave the request for the shard's owner and let local callers re-route.
+                // Release the claim after this fiber exits, since RpcServer drops any
+                // redelivery arriving while the request id is still tracked.
+                const abandonFenced = Effect.withFiber((fiber) => {
+                  const requestId = request.message.envelope.requestId
+                  removeActiveRequest(Snowflake.Snowflake(response.requestId))
+                  return Effect.logDebug("Abandoning a request whose shard this runner no longer owns").pipe(
+                    Effect.andThen(options.storage.unregisterReplyHandler(requestId)),
+                    Effect.andThen(
+                      Fiber.await(fiber).pipe(
+                        Effect.andThen(Effect.ignore(options.storage.resetRequests([requestId]))),
+                        Effect.forkIn(managerScope)
+                      )
+                    )
+                  )
+                })
                 const complete = Effect.sync(() => {
+                  restartStep = undefined
                   if (storageEnabled) {
                     processedRequestIds.add(request.message.envelope.requestId)
                   }
-                  activeRequests.delete(Snowflake.Snowflake(response.requestId))
-
-                  // Start the idle timer when the last request completes.
-                  if (activeRequests.size === 0) {
-                    state.lastActiveCheck = clock.currentTimeMillisUnsafe()
-                  }
+                  removeActiveRequest(Snowflake.Snowflake(response.requestId))
                 })
-                const respond = Effect.orDie(Effect.andThen(save, complete))
+                // Let callers read the saved reply instead of waiting on a
+                // handler that will never be resumed.
+                const completeFromStorage = Effect.andThen(
+                  complete,
+                  options.storage.unregisterReplyHandler(request.message.envelope.requestId)
+                )
+                const respond = Effect.andThen(save, complete).pipe(
+                  Effect.catchTag("EntityNotAssignedToRunner", () => abandonFenced),
+                  // A save can commit and still fail, e.g. when the COMMIT
+                  // acknowledgement is lost. Volatile requests skip the lookup:
+                  // their replies are never stored, and a storage read could
+                  // stall a custom responder's failure.
+                  Effect.catchTag("PersistenceError", (error) =>
+                    persisted
+                      ? Effect.flatMap(
+                        hasStoredExit(request.message.envelope.requestId),
+                        (committed) => committed ? completeFromStorage : Effect.fail(error)
+                      )
+                      : Effect.fail(error)),
+                  Effect.orDie
+                )
                 const transaction = request.transaction
                 if (!transaction) return respond
                 const exit = response.exit
@@ -327,18 +486,17 @@ export const make = Effect.fnUntraced(function*<
                 }
 
                 if (Exit.isSuccess(exit)) {
-                  transaction.settle = (outcome) =>
-                    Exit.isSuccess(outcome) ? complete : Effect.flatMap(
+                  transaction.settle = (outcome) => {
+                    if (Exit.isSuccess(outcome)) return complete
+                    // A rejected save failed the transaction, rolling back the
+                    // handler's writes; the request is left for the owner.
+                    if (fenced) return abandonFenced
+                    // The commit can succeed despite the error.
+                    return Effect.flatMap(
                       hasStoredExit(request.message.envelope.requestId),
-                      (committed) => {
-                        if (!committed) return restartFrom(outcome.cause)
-                        // Commit succeeded despite the error; let callers read the saved reply.
-                        return Effect.andThen(
-                          complete,
-                          options.storage.unregisterReplyHandler(request.message.envelope.requestId)
-                        )
-                      }
+                      (committed) => committed ? completeFromStorage : restartFrom(outcome.cause)
                     )
+                  }
                   return Effect.orDie(save)
                 }
                 transaction.settle = (outcome) =>
@@ -413,10 +571,22 @@ export const make = Effect.fnUntraced(function*<
       address
     )
 
+    // Forward interrupts remembered after their request was replayed, which
+    // the replacement handlers have not seen yet.
+    const forwardInterrupts = Effect.suspend(() => {
+      const write = writeRef.getUnsafe()
+      if (write === undefined) return Effect.void
+      const interrupts: Array<Effect.Effect<void>> = []
+      for (const request of activeRequests.values()) {
+        if (request.interrupted) interrupts.push(writeInterrupt(request, write))
+      }
+      return Effect.all(interrupts, { discard: true })
+    })
+
     function restart(cause: Cause.Cause<unknown>, rebuild: Effect.Effect<void>): Effect.Effect<void> {
       return Effect.logError("Defect in entity, restarting", cause).pipe(
-        Effect.andThen(Effect.ignore(retryDriver(void 0))),
-        Effect.flatMap(() => isActive() ? rebuild : endLatch.open),
+        Effect.andThen(Effect.ignore(restartDelay)),
+        Effect.flatMap(() => isActive() ? Effect.andThen(rebuild, forwardInterrupts) : endLatch.open),
         Effect.annotateLogs({
           module: "EntityManager",
           address,
@@ -438,6 +608,16 @@ export const make = Effect.fnUntraced(function*<
           if (message._tag !== "Request") {
             // Interrupts, acks and EOF reach the handlers even during shutdown.
             const write = writeRef.getUnsafe()
+            if (write === undefined && message._tag === "Interrupt") {
+              // Waiting could stall the sender indefinitely if every rebuild
+              // fails, so remember the interrupt for the next generation.
+              // Uninterruptible requests ignore it.
+              const request = activeRequests.get(Snowflake.Snowflake(message.requestId))
+              if (request && !isUninterruptibleForServer(request.message.annotations)) {
+                request.interrupted = true
+              }
+              return Effect.void
+            }
             return write
               ? write(clientId, message, writeOptions)
               : Effect.flatMap(writeRef.await, (write) => write(clientId, message, writeOptions))
@@ -453,13 +633,13 @@ export const make = Effect.fnUntraced(function*<
           const request = activeRequests.get(Snowflake.Snowflake(message.id))
           if (!request) return Effect.void
           request.delivered = true
-          return write(clientId, message, writeOptions)
+          return request.interrupted ? writeInterrupt(request, write) : write(clientId, message, writeOptions)
         })
       },
       activeRequests,
       lastActiveCheck: clock.currentTimeMillisUnsafe(),
       keepAliveLatch,
-      keepAliveEnabled: false
+      keepAliveRequestId: undefined
     }
 
     // During shutdown, signal that no more messages will be processed
@@ -469,10 +649,12 @@ export const make = Effect.fnUntraced(function*<
     yield* Scope.addFinalizer(
       scope,
       Effect.suspend(() => {
-        activeServers.delete(address.entityId)
-        retired.openUnsafe()
+        if (activeServers.get(address.entityId) === state) {
+          activeServers.delete(address.entityId)
+        }
         closeLatches.closing = true
         acquireEntity(address)
+        retired.openUnsafe()
         drainingServers.set(address.entityId, state)
         return Effect.raceFirst(
           Effect.gen(function*() {
@@ -485,9 +667,19 @@ export const make = Effect.fnUntraced(function*<
               request.terminating = true
               yield* state.write(0, { _tag: "Interrupt", requestId: requestId as any, interruptors: [] })
             }
+            // A handler this drain waits for may be parked on a request the
+            // retired entity will never start, such as its own queued request.
+            // Release callers before `Eof`, which waits for handler acquisition.
+            yield* options.abandonUndelivered(
+              address,
+              (requestId) => activeRequests.get(requestId)?.delivered === true
+            )
             yield* state.write(0, { _tag: "Eof" })
           }).pipe(
             Effect.andThen(endLatch.await),
+            // A defect restart that finds the entity retired opens `endLatch`
+            // without building handlers, so the writes above may never land.
+            Effect.raceFirst(endLatch.await),
             Effect.timeoutOption(config.entityTerminationTimeout),
             Effect.interruptible
           ),
@@ -503,17 +695,18 @@ export const make = Effect.fnUntraced(function*<
       return yield* new EntityNotAssignedToRunner({ address })
     }
     // Do not make shard interruption wait for an entity that is still building.
-    serverCloseLatches.set(address, closeLatches)
+    serverCloseLatches.add(closeLatches)
     activeServers.set(address.entityId, state)
+    if (reapable) reaper.wakeUnsafe()
+    residentMailboxes.add(activeRequests)
+    if (mailboxMetrics) {
+      mailboxSeries = registerMailboxSize(address, activeRequests)
+    }
 
     return state
   }, Effect.provideService(CurrentLogAnnotations, {})))
 
-  const reaper = yield* EntityReaper
-  const maxIdleTime = Duration.toMillis(
-    Duration.fromInputUnsafe(options.maxIdleTime ?? config.entityMaxIdleTime)
-  )
-  if (Number.isFinite(maxIdleTime)) {
+  if (reapable) {
     yield* reaper.register({
       maxIdleTime,
       servers: activeServers,
@@ -521,15 +714,18 @@ export const make = Effect.fnUntraced(function*<
     })
   }
 
-  // update metrics for active servers
-  const typeAttributes = Metric.CurrentMetricAttributes.context({ type: entity.type })
-  yield* Effect.sync(() => {
-    ClusterMetrics.entities.updateUnsafe(BigInt(activeServers.size), typeAttributes)
-  }).pipe(
-    Effect.andThen(Effect.sleep(1000)),
-    Effect.forever,
-    Effect.forkIn(managerScope)
+  // The series reads the active entity count on snapshot, so an idle runner
+  // does no work.
+  const entitiesSeries = Metric.registerUnsafe(
+    Metric.withAttributes(ClusterMetrics.entities, { type: entity.type }),
+    context as Context.Context<never>,
+    {
+      get: () => ({ value: BigInt(activeServers.size) }),
+      update: constVoid,
+      modify: constVoid
+    }
   )
+  yield* Scope.addFinalizer(managerScope, Effect.sync(entitiesSeries.remove))
 
   function sendEnvelope(server: EntityState, message: Message.IncomingEnvelope): Effect.Effect<void> {
     const entry = server.activeRequests.get(message.envelope.requestId)
@@ -564,106 +760,117 @@ export const make = Effect.fnUntraced(function*<
       }
     }
     return Effect.provideService(
-      Effect.flatMap(
-        entities.get(message.envelope.address),
-        (server): Effect.Effect<void, EntityNotAssignedToRunner | MailboxFull | AlreadyProcessingMessage> => {
-          switch (message._tag) {
-            case "IncomingRequestLocal": {
-              // If the request is already running, then we might have more than
-              // one sender for the same request. In this case, the other senders
-              // should resume from storage only.
-              let entry = server.activeRequests.get(message.envelope.requestId)
-              if (entry || processedRequestIds.has(message.envelope.requestId)) {
-                return Effect.fail(
-                  new AlreadyProcessingMessage({
-                    envelopeId: message.envelope.requestId,
-                    address: message.envelope.address
-                  })
-                )
-              }
-
-              const rpc = entityRpcs.get(message.envelope.tag)! as any as Rpc.AnyWithProps
-              if (!storageEnabled && Context.get(message.annotations, Persisted)) {
-                return Effect.die(
-                  "EntityManager.sendLocal: Cannot process a persisted message without MessageStorage"
-                )
-              }
-
-              // Cluster internal RPCs
-
-              // keep-alive RPC
-              if (rpc._tag === KeepAliveRpc._tag) {
-                const msg = message as unknown as Message.IncomingRequestLocal<typeof KeepAliveRpc>
-                const reply = Effect.suspend(() =>
-                  Effect.orDie(retryRespond(
-                    4,
-                    msg.respond(
-                      new Reply.WithExit<typeof KeepAliveRpc>({
-                        requestId: message.envelope.requestId,
-                        id: snowflakeGen.nextUnsafe(),
-                        exit: Exit.void
-                      })
-                    )
-                  ))
-                )
-
-                if (server.keepAliveEnabled) return reply
-                server.keepAliveEnabled = true
-                return server.keepAliveLatch.whenOpen(Effect.suspend(() => {
-                  server.keepAliveEnabled = false
-                  return reply
-                })).pipe(
-                  Effect.forkIn(server.scope, { startImmediately: true }),
-                  Effect.asVoid
-                )
-              }
-
-              if (mailboxCapacity !== "unbounded" && server.activeRequests.size >= mailboxCapacity) {
-                return Effect.fail(new MailboxFull({ address: message.envelope.address }))
-              }
-
-              const callerScope = message.callerScope !== undefined &&
-                  !Context.get(message.annotations, Persisted) &&
-                  Context.get(message.annotations, ClusterSchema.Uninterruptible) === false
-                ? message.callerScope
-                : undefined
-              if (callerScope?.state._tag === "Closed") {
-                return Effect.void
-              }
-              entry = {
-                rpc,
-                message,
-                sentReply: false,
-                delivered: false,
-                sentExit: false,
-                lastSentChunk: Option.filter(
-                  message.lastSentReply,
-                  (reply): reply is Reply.Chunk<Rpc.Any> => reply._tag === "Chunk"
-                ),
-                sequence: Option.match(message.lastSentReply, {
-                  onNone: () => 0,
-                  onSome: (reply) => reply._tag === "Chunk" ? reply.sequence + 1 : 0
-                }),
-                callerScope
-              }
-              server.activeRequests.set(message.envelope.requestId, entry)
-              if (callerScope !== undefined) {
-                // Register cleanup atomically with admission, including requests awaiting delivery.
-                scopeAddFinalizerUnsafe(callerScope, {}, () =>
-                  Effect.sync(() => {
-                    if (server.activeRequests.delete(message.envelope.requestId) && server.activeRequests.size === 0) {
-                      server.lastActiveCheck = clock.currentTimeMillisUnsafe()
-                    }
-                  }))
-              }
-              return server.write(0, requestEnvelope(entry), requestWriteOptions(entry))
+      Effect.suspend(function loop(): Effect.Effect<
+        void,
+        EntityNotAssignedToRunner | MailboxFull | AlreadyProcessingMessage
+      > {
+        // Admit in the same step that finds the attached instance, so the
+        // reaper cannot detach it in between.
+        const server = entities.getUnsafe(message.envelope.address)
+        if (server === undefined) {
+          return Effect.flatMap(entities.get(message.envelope.address), loop)
+        }
+        switch (message._tag) {
+          case "IncomingRequestLocal": {
+            // If the request is already running, then we might have more than
+            // one sender for the same request. In this case, the other senders
+            // should resume from storage only.
+            let entry = server.activeRequests.get(message.envelope.requestId)
+            if (entry || processedRequestIds.has(message.envelope.requestId)) {
+              return Effect.fail(
+                new AlreadyProcessingMessage({
+                  envelopeId: message.envelope.requestId,
+                  address: message.envelope.address
+                })
+              )
             }
-            case "IncomingEnvelope": {
-              return sendEnvelope(server, message)
+
+            const rpc = entityRpcs.get(message.envelope.tag)! as any as Rpc.AnyWithProps
+            if (!storageEnabled && Context.get(message.annotations, Persisted)) {
+              return Effect.die(
+                "EntityManager.sendLocal: Cannot process a persisted message without MessageStorage"
+              )
             }
+
+            // Cluster internal RPCs
+
+            // keep-alive RPC
+            if (rpc._tag === KeepAliveRpc._tag) {
+              const msg = message as unknown as Message.IncomingRequestLocal<typeof KeepAliveRpc>
+              const reply = Effect.suspend(() =>
+                Effect.orDie(retryRespond(
+                  4,
+                  msg.respond(
+                    new Reply.WithExit<typeof KeepAliveRpc>({
+                      requestId: message.envelope.requestId,
+                      id: snowflakeGen.nextUnsafe(),
+                      exit: Exit.void
+                    })
+                  )
+                ))
+              )
+
+              // Redelivery must not acknowledge the request held until the latch opens.
+              if (server.keepAliveRequestId === message.envelope.requestId) return Effect.void
+              if (server.keepAliveRequestId !== undefined) return reply
+              server.keepAliveRequestId = message.envelope.requestId
+              // Re-check: the latch may close again before this fiber runs.
+              const release: Effect.Effect<void> = server.keepAliveLatch.whenOpen(Effect.suspend(() => {
+                if (!server.keepAliveLatch.isOpen()) return release
+                server.keepAliveRequestId = undefined
+                return reply
+              }))
+              return release.pipe(
+                Effect.forkIn(server.scope, { startImmediately: true }),
+                Effect.asVoid
+              )
+            }
+
+            if (mailboxCapacity !== "unbounded" && server.activeRequests.size >= mailboxCapacity) {
+              return Effect.fail(new MailboxFull({ address: message.envelope.address }))
+            }
+
+            const callerScope = message.callerScope !== undefined &&
+                !Context.get(message.annotations, Persisted) &&
+                Context.get(message.annotations, ClusterSchema.Uninterruptible) === false
+              ? message.callerScope
+              : undefined
+            if (callerScope?.state._tag === "Closed") {
+              return Effect.void
+            }
+            entry = {
+              rpc,
+              message,
+              sentReply: false,
+              delivered: false,
+              sentExit: false,
+              lastSentChunk: Option.filter(
+                message.lastSentReply,
+                (reply): reply is Reply.Chunk<Rpc.Any> => reply._tag === "Chunk"
+              ),
+              sequence: Option.match(message.lastSentReply, {
+                onNone: () => 0,
+                onSome: (reply) => reply._tag === "Chunk" ? reply.sequence + 1 : 0
+              }),
+              callerScope
+            }
+            server.activeRequests.set(message.envelope.requestId, entry)
+            if (callerScope !== undefined) {
+              // Register cleanup atomically with admission, including requests awaiting delivery.
+              scopeAddFinalizerUnsafe(callerScope, {}, () =>
+                Effect.sync(() => {
+                  if (server.activeRequests.delete(message.envelope.requestId) && server.activeRequests.size === 0) {
+                    server.lastActiveCheck = clock.currentTimeMillisUnsafe()
+                  }
+                }))
+            }
+            return server.write(0, requestEnvelope(entry), requestWriteOptions(entry))
+          }
+          case "IncomingEnvelope": {
+            return sendEnvelope(server, message)
           }
         }
-      ),
+      }),
       CurrentLogAnnotations,
       {}
     )
@@ -711,18 +918,18 @@ export const make = Effect.fnUntraced(function*<
       Effect.suspend(function loop(): Effect.Effect<void> {
         const fibers = Arr.empty<Fiber.Fiber<void>>()
         if (options?.force === true) {
-          serverCloseLatches.forEach((latches, address) => {
-            if (shardId[Equal.symbol](address.shardId)) {
+          serverCloseLatches.forEach((latches) => {
+            if (shardId[Equal.symbol](latches.address.shardId)) {
               latches.force.openUnsafe()
             }
           })
         }
         // Look entities up by address: `activeServers` is keyed by entity id,
         // so an entity with the same id on another shard can hide this one.
-        serverCloseLatches.forEach((latches, address) => {
-          if (shardId[Equal.symbol](address.shardId)) {
+        serverCloseLatches.forEach((latches) => {
+          if (shardId[Equal.symbol](latches.address.shardId)) {
             if (!latches.closing) {
-              fibers.push(runFork(entities.removeIgnore(address)))
+              fibers.push(runFork(entities.removeIgnore(latches.address)))
             }
             fibers.push(runFork(latches.closed.await))
           }
@@ -751,6 +958,12 @@ export const make = Effect.fnUntraced(function*<
     },
     clearProcessed() {
       processedRequestIds.clear()
+    },
+    hasServersUnsafe(shardId) {
+      for (const { address } of serverCloseLatches) {
+        if (shardId[Equal.symbol](address.shardId)) return true
+      }
+      return false
     },
     isResidentUnsafe: (address) => entities.hasUnsafe(address),
     residentAddressesUnsafe: () => entities.keysUnsafe(),
@@ -854,7 +1067,7 @@ const makeMessageDecode = <Rpcs extends Rpc.Any>(entityRpcs: Map<string, Rpcs>) 
         )
       )
     }
-    return decodeRequest(message, rpc) as Effect.Effect<
+    return decodeRequest(message, rpc) as any as Effect.Effect<
       {
         readonly _tag: "IncomingRequest"
         readonly envelope: Envelope.Request.Any
@@ -877,6 +1090,14 @@ const requestEnvelope = (entry: {
     ...entry.message.envelope,
     lastSentChunk: entry.lastSentChunk
   } as any) as any
+})
+
+const interruptEnvelope = (entry: {
+  readonly message: Message.IncomingRequestLocal<any>
+}): Parameters<EntityState["write"]>[1] => ({
+  _tag: "Interrupt",
+  requestId: entry.message.envelope.requestId as any,
+  interruptors: []
 })
 
 const retryRespond = <A, E, R>(times: number, effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>

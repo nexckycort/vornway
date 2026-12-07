@@ -35,6 +35,6 @@
     "@types/bun": "catalog:"
   },
   "peerDependencies": {
-    "effect": "4.0.5"
+    "effect": "4.2.1"
   }
 }

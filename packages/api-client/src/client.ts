@@ -43,7 +43,8 @@ type Call<
   Endpoint<G, E>,
   never,
   never,
-  'decoded-only'
+  'decoded-only',
+  never
 >;
 
 type OmittableParts<R> = Types.Simplify<
@@ -248,7 +249,7 @@ export const makeApiClient = ({
       credentials: 'include',
     }),
     Effect.runSync,
-  ) as Record<string, Record<string, Method>>;
+  ) as unknown as Record<string, Record<string, Method>>;
 
   const endpointClient = (
     group: string,

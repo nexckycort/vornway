@@ -1,4 +1,5 @@
-import { Context, Crypto, Effect, Layer, Option, Schema } from 'effect';
+import { Context, Effect, Layer, Option, Schema } from 'effect';
+import { SecureRandom } from 'effect/crypto';
 import { env } from '#/config/env';
 
 export type OAuthClient = {
@@ -44,7 +45,7 @@ export class OAuthClients extends Context.Service<
   static readonly layer = Layer.effect(
     OAuthClients,
     Effect.gen(function* () {
-      const crypto = yield* Crypto.Crypto;
+      const random = yield* SecureRandom.SecureRandom;
       const configured = yield* env.mcpOauthClients.pipe(
         Effect.flatMap((json) =>
           Option.match(json, {
@@ -59,7 +60,7 @@ export class OAuthClients extends Context.Service<
         (input: ClientRegistration) =>
           Effect.gen(function* () {
             if (!isValidRegistration(input)) return null;
-            const clientId = yield* crypto.randomUUIDv4();
+            const clientId = yield* random.uuidV4();
             const client = newClient(input, clientId);
             dynamic.set(client.client_id, client);
             return client;

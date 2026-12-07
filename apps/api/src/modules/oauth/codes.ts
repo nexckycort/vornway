@@ -1,11 +1,5 @@
-import {
-  Clock,
-  Context,
-  Crypto,
-  Effect,
-  Layer,
-  type PlatformError,
-} from 'effect';
+import { Clock, Context, Effect, Layer } from 'effect';
+import { Digest, SecureRandom } from 'effect/crypto';
 import { Base64Url } from 'effect/encoding';
 import type { McpUser } from '../mcp/token';
 
@@ -26,16 +20,14 @@ export type AuthorizationGrant = {
 export class AuthorizationCodes extends Context.Service<
   AuthorizationCodes,
   {
-    create(
-      grant: AuthorizationGrant,
-    ): Effect.Effect<string, PlatformError.PlatformError>;
+    create(grant: AuthorizationGrant): Effect.Effect<string>;
     consume(code: string): Effect.Effect<AuthorizationGrant | null>;
   }
 >()('@vornway/api/modules/oauth/codes/AuthorizationCodes') {
   static readonly layer = Layer.effect(
     AuthorizationCodes,
     Effect.gen(function* () {
-      const crypto = yield* Crypto.Crypto;
+      const random = yield* SecureRandom.SecureRandom;
       const issued = new Map<
         string,
         { readonly grant: AuthorizationGrant; readonly expiresAt: number }
@@ -51,7 +43,7 @@ export class AuthorizationCodes extends Context.Service<
         create: Effect.fn('AuthorizationCodes.create')(function* (grant) {
           const now = yield* Clock.currentTimeMillis;
           dropExpired(now);
-          const code = (yield* crypto.randomUUIDv4()).replaceAll('-', '');
+          const code = (yield* random.uuidV4()).replaceAll('-', '');
           issued.set(code, { grant, expiresAt: now + CODE_TTL_MS });
           return code;
         }),
@@ -68,7 +60,7 @@ export class AuthorizationCodes extends Context.Service<
 }
 
 export const verifyPkce = Effect.fn('verifyPkce')(function* (
-  crypto: Crypto.Crypto,
+  digest: Digest.Digest['Service'],
   codeVerifier: string | undefined,
   codeChallenge: string | undefined,
   method: CodeChallengeMethod | undefined,
@@ -77,9 +69,9 @@ export const verifyPkce = Effect.fn('verifyPkce')(function* (
   if (!codeVerifier) return false;
   if (!method || method === 'plain') return codeVerifier === codeChallenge;
 
-  const digest = yield* crypto.digest(
-    'SHA-256',
+  const hash = yield* digest.digest(
+    Digest.sha256,
     new TextEncoder().encode(codeVerifier),
   );
-  return Base64Url.encode(digest) === codeChallenge;
+  return Base64Url.encode(hash) === codeChallenge;
 });

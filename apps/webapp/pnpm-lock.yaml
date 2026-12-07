@@ -10,8 +10,8 @@ catalogs:
       specifier: ^5.100.9
       version: 5.101.2
     effect:
-      specifier: 4.0.5
-      version: 4.0.5
+      specifier: 4.2.1
+      version: 4.2.1
     eslint-plugin-react-doctor:
       specifier: 0.9.18
       version: 0.9.18
@@ -64,10 +64,10 @@ importers:
         version: 1.170.18(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
       '@vornway/api-client':
         specifier: workspace:*
-        version: file:../../packages/api-client(effect@4.0.5)(react@19.2.7)
+        version: file:../../packages/api-client(effect@4.2.1)(react@19.2.7)
       '@vornway/contracts':
         specifier: workspace:*
-        version: file:../../packages/contracts(effect@4.0.5)
+        version: file:../../packages/contracts(effect@4.2.1)
       better-auth:
         specifier: ^1.6.9
         version: 1.6.23(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
@@ -82,7 +82,7 @@ importers:
         version: 4.4.0
       effect:
         specifier: 'catalog:'
-        version: 4.0.5
+        version: 4.2.1
       embla-carousel-react:
         specifier: ^8.6.0
         version: 8.6.0(react@19.2.7)
@@ -1737,12 +1737,12 @@ packages:
   '@vornway/api-client@file:../../packages/api-client':
     resolution: {directory: ../../packages/api-client, type: directory}
     peerDependencies:
-      effect: 4.0.5
+      effect: 4.2.1
 
   '@vornway/contracts@file:../../packages/contracts':
     resolution: {directory: ../../packages/contracts, type: directory}
     peerDependencies:
-      effect: 4.0.5
+      effect: 4.2.1
 
   accepts@2.0.0:
     resolution: {integrity: sha512-5cvg6CtKwfgdmVqY1WIiXKc3Q1bkRqGLi+2W/6ao+6Y7gu/RCwRuAhGEzh5B4KlszSuTLgZYuqFqo5bImjNKng==}
@@ -2193,8 +2193,8 @@ packages:
   ee-first@1.1.1:
     resolution: {integrity: sha512-WMwm9LhRUo+WUaRN+vRuETqG89IgZphVSNkdFgeb6sS/E4OrDIN7t48CAewSHXc6C8lefD8KKfr5vY61brQlow==}
 
-  effect@4.0.5:
-    resolution: {integrity: sha512-BY4/28NlpOd99yzmV741xbVGmp+1U7tks4oB7F/Png64bTa5tm5eCA6W0RiXsnuLDDoJpjfVSo4Dnq4BZb/89Q==}
+  effect@4.2.1:
+    resolution: {integrity: sha512-8iAVVp7ERkoZ/UnvdLryTMv84qJZTdcBHDJgKuPWsfZNrIvcE+otuWtFeEXvobvCmJqoJ++V18Va7ZjNbF2+xw==}
 
   electron-to-chromium@1.5.392:
     resolution: {integrity: sha512-1yQq3VQCZRwsnYc67Oc+1fge6Lwtn0hzi6zmEVkB61Zx21kTbwJAW4dFLadl5Rc1tKhG/kSpYXnfiAhu0f0a1g==}
@@ -4946,17 +4946,17 @@ snapshots:
   '@typescript/typescript-win32-x64@7.0.2':
     optional: true
 
-  '@vornway/api-client@file:../../packages/api-client(effect@4.0.5)(react@19.2.7)':
+  '@vornway/api-client@file:../../packages/api-client(effect@4.2.1)(react@19.2.7)':
     dependencies:
       '@tanstack/react-query': 5.101.2(react@19.2.7)
-      '@vornway/contracts': file:../../packages/contracts(effect@4.0.5)
-      effect: 4.0.5
+      '@vornway/contracts': file:../../packages/contracts(effect@4.2.1)
+      effect: 4.2.1
     transitivePeerDependencies:
       - react
 
-  '@vornway/contracts@file:../../packages/contracts(effect@4.0.5)':
+  '@vornway/contracts@file:../../packages/contracts(effect@4.2.1)':
     dependencies:
-      effect: 4.0.5
+      effect: 4.2.1
 
   accepts@2.0.0:
     dependencies:
@@ -5303,7 +5303,7 @@ snapshots:
 
   ee-first@1.1.1: {}
 
-  effect@4.0.5: {}
+  effect@4.2.1: {}
 
   electron-to-chromium@1.5.392: {}
 

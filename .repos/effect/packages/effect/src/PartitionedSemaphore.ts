@@ -14,6 +14,7 @@ import { dual } from "./Function.ts"
 import * as internalEffect from "./internal/effect.ts"
 import * as MutableHashMap from "./MutableHashMap.ts"
 import * as Option from "./Option.ts"
+import { hasProperty } from "./Predicate.ts"
 
 /**
  * Runtime type identifier used to mark values that implement
@@ -29,6 +30,21 @@ import * as Option from "./Option.ts"
  * @since 4.0.0
  */
 export const PartitionedTypeId: PartitionedTypeId = "~effect/PartitionedSemaphore"
+
+/**
+ * Checks whether a value is a `PartitionedSemaphore`.
+ *
+ * **When to use**
+ *
+ * Use to validate unknown values at runtime boundaries before treating them as
+ * `PartitionedSemaphore` values.
+ *
+ * @stability stable
+ * @category guards
+ * @since 4.1.2
+ */
+export const isPartitionedSemaphore = <K = unknown>(u: unknown): u is PartitionedSemaphore<K> =>
+  hasProperty(u, PartitionedTypeId)
 
 /**
  * Literal type of the `PartitionedSemaphore` runtime type identifier.
@@ -59,7 +75,8 @@ export type PartitionedTypeId = "~effect/PartitionedSemaphore"
  *
  * **Details**
  *
- * Waiting permits are distributed across partitions in round-robin order.
+ * Waiters are served across partitions in round-robin order, completing each
+ * waiter's permit request before moving to the next partition.
  *
  * @stability unstable
  * @category models
@@ -150,6 +167,7 @@ export const makeUnsafe = <K = unknown>(options: {
   let iterator = partitions[Symbol.iterator]()
   let releasing = false
   let pendingPermits = 0
+  let partial: Waiter | undefined
 
   const releaseUnsafe = (permits: number): number => {
     if (permits > 0) {
@@ -162,26 +180,32 @@ export const makeUnsafe = <K = unknown>(options: {
       releasing = true
       try {
         while (pendingPermits > 0 && waitingPermits > 0) {
-          let state = iterator.next()
-          if (state.done) {
-            iterator = partitions[Symbol.iterator]()
-            state = iterator.next()
+          let waiter = partial
+          if (waiter === undefined) {
+            let state = iterator.next()
             if (state.done) {
-              break
+              iterator = partitions[Symbol.iterator]()
+              state = iterator.next()
+              if (state.done) {
+                break
+              }
+            }
+
+            waiter = state.value[1].values().next().value
+            if (waiter === undefined) {
+              continue
             }
           }
 
-          const waiter = state.value[1].values().next().value
-          if (waiter === undefined) {
-            continue
-          }
-
-          waiter.permits -= 1
-          waitingPermits -= 1
-          pendingPermits -= 1
+          const granted = Math.min(waiter.permits, pendingPermits)
+          waiter.permits -= granted
+          waitingPermits -= granted
+          pendingPermits -= granted
 
           if (waiter.permits === 0) {
             waiter.resume()
+          } else {
+            partial = waiter
           }
         }
       } finally {
@@ -220,7 +244,7 @@ export const makeUnsafe = <K = unknown>(options: {
         return Effect.void
       }
 
-      return Effect.callback<void>((resume) => {
+      return internalEffect.callbackNoSignal<void>((resume) => {
         if (totalPermits >= permits) {
           resume(take(key, permits))
           return
@@ -249,6 +273,9 @@ export const makeUnsafe = <K = unknown>(options: {
         }
 
         const cleanup = () => {
+          if (partial === entry) {
+            partial = undefined
+          }
           if (waiters.delete(entry) && waiters.size === 0) {
             MutableHashMap.remove(partitions, key)
           }
@@ -261,7 +288,7 @@ export const makeUnsafe = <K = unknown>(options: {
           waitingPermits -= entry.permits
           releaseUnsafe(permits - entry.permits)
         })
-      })
+      }, self)
     })
   }
 
@@ -299,7 +326,7 @@ export const makeUnsafe = <K = unknown>(options: {
     return true
   }
 
-  return {
+  const self: PartitionedSemaphore<K> = {
     [PartitionedTypeId]: PartitionedTypeId,
     capacity: maxPermits,
     available: Effect.sync(() => totalPermits),
@@ -327,6 +354,7 @@ export const makeUnsafe = <K = unknown>(options: {
         })
       }
   }
+  return self
 }
 
 /**

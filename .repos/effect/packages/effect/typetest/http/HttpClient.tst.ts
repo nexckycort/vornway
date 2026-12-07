@@ -1,12 +1,16 @@
-import { type Effect, Redacted } from "effect"
+import { type Duration, Effect, type Exit, Layer, Redacted, Schedule } from "effect"
 import { HttpClient, type HttpClientError, HttpClientRequest, type HttpClientResponse } from "effect/http"
-import type { RateLimiter } from "effect/persistence"
+import type { CircuitBreaker, RateLimiter } from "effect/persistence"
 import { describe, expect, it } from "tstyche"
 
 declare const client: HttpClient.HttpClient
 declare const limiter: RateLimiter.RateLimiter
+declare const broadOptions: HttpClient.WithRateLimiter.Options
+declare const breaker: CircuitBreaker.CircuitBreaker
+declare const classified: Effect.Effect<CircuitBreaker.Outcome, never, "Classifier">
 declare const failingClient: HttpClient.HttpClient.With<"error">
 declare const recoverNumber: (error: "error") => Effect.Effect<number>
+declare const responseSchedule: Schedule.Schedule<Duration.Duration, "error" | HttpClientResponse.HttpClientResponse>
 declare const recoverResponse: (error: "error") => Effect.Effect<HttpClientResponse.HttpClientResponse>
 
 describe("HttpClient", () => {
@@ -133,7 +137,61 @@ describe("HttpClient", () => {
     })
   })
 
+  describe("retryAfterAtMost", () => {
+    it("should preserve the schedule input type", () => {
+      expect(responseSchedule.pipe(Schedule.while(HttpClient.retryAfterAtMost("30 seconds")))).type.toBe<
+        Schedule.Schedule<Duration.Duration, "error" | HttpClientResponse.HttpClientResponse>
+      >()
+    })
+  })
+
+  describe("timeout", () => {
+    it("should preserve the HttpClient service type", () => {
+      expect(client.pipe(HttpClient.timeout("5 seconds"))).type.toBe<HttpClient.HttpClient>()
+      expect(HttpClient.timeout(client, "5 seconds")).type.toBe<HttpClient.HttpClient>()
+      expect(Layer.effect(HttpClient.HttpClient, Effect.map(HttpClient.HttpClient, HttpClient.timeout("5 seconds"))))
+        .type.toBe<Layer.Layer<HttpClient.HttpClient, never, HttpClient.HttpClient>>()
+    })
+
+    it("should preserve custom errors", () => {
+      expect(failingClient.pipe(HttpClient.timeout("5 seconds"))).type.toBe<
+        HttpClient.HttpClient.With<"error" | HttpClientError.HttpClientError>
+      >()
+    })
+  })
+
   describe("withRateLimiter", () => {
+    it("narrows limiter failures only for explicit modes in either call form", () => {
+      const options = {
+        limiter,
+        key: "test",
+        limit: 1,
+        window: "1 minute"
+      } satisfies HttpClient.WithRateLimiter.Options
+      const raw = { ...options, failsWith: "RateLimiterError" } satisfies HttpClient.WithRateLimiter.Options
+      const wrapped = { ...options, failsWith: "HttpClientError" } satisfies HttpClient.WithRateLimiter.Options
+
+      const hidden: Omit<HttpClient.WithRateLimiter.Options, "failsWith"> = wrapped
+
+      type Raw = HttpClient.HttpClient.With<"error" | RateLimiter.RateLimiterError>
+      type Wrapped = HttpClient.HttpClient.With<"error" | HttpClientError.HttpClientError>
+      type Either = HttpClient.HttpClient.With<"error" | RateLimiter.RateLimiterError | HttpClientError.HttpClientError>
+
+      expect(failingClient.pipe(HttpClient.withRateLimiter(options))).type.toBe<Either>()
+      expect(HttpClient.withRateLimiter(failingClient, options)).type.toBe<Either>()
+
+      expect(failingClient.pipe(HttpClient.withRateLimiter(hidden))).type.toBe<Either>()
+      expect(HttpClient.withRateLimiter(failingClient, hidden)).type.toBe<Either>()
+
+      expect(failingClient.pipe(HttpClient.withRateLimiter(raw))).type.toBe<Raw>()
+      expect(HttpClient.withRateLimiter(failingClient, raw)).type.toBe<Raw>()
+
+      expect(failingClient.pipe(HttpClient.withRateLimiter(wrapped))).type.toBe<Wrapped>()
+      expect(HttpClient.withRateLimiter(failingClient, wrapped)).type.toBe<Wrapped>()
+
+      expect(failingClient.pipe(HttpClient.withRateLimiter(broadOptions))).type.toBe<Either>()
+      expect(HttpClient.withRateLimiter(failingClient, broadOptions)).type.toBe<Either>()
+    })
     it("should support data-last and data-first usage", () => {
       const options = {
         limiter,
@@ -159,6 +217,39 @@ describe("HttpClient", () => {
         HttpClient.HttpClient.With<
           HttpClientError.HttpClientError | RateLimiter.RateLimiterError
         >
+      >()
+    })
+  })
+
+  describe("withCircuitBreaker", () => {
+    it("should add R2 from an effectful classifier in both forms", () => {
+      const options = {
+        breaker,
+        classify: (_exit: Exit.Exit<HttpClientResponse.HttpClientResponse, HttpClientError.HttpClientError>) =>
+          classified
+      }
+
+      expect(client.pipe(HttpClient.withCircuitBreaker(options))).type.toBe<
+        HttpClient.HttpClient.With<HttpClientError.HttpClientError | CircuitBreaker.CircuitBreakerError, "Classifier">
+      >()
+      expect(HttpClient.withCircuitBreaker(client, options)).type.toBe<
+        HttpClient.HttpClient.With<HttpClientError.HttpClientError | CircuitBreaker.CircuitBreakerError, "Classifier">
+      >()
+    })
+
+    it("should infer the exit and probe context and delegate to circuitBreakerClassifier", () => {
+      const delegated = HttpClient.withCircuitBreaker(client, {
+        breaker,
+        classify: (exit, { probe }) => {
+          expect(exit).type.toBe<Exit.Exit<HttpClientResponse.HttpClientResponse, HttpClientError.HttpClientError>>()
+          expect(probe).type.toBe<boolean>()
+          expect(HttpClient.circuitBreakerClassifier(exit)).type.toBe<Effect.Effect<CircuitBreaker.Outcome>>()
+          return HttpClient.circuitBreakerClassifier(exit)
+        }
+      })
+
+      expect(delegated).type.toBe<
+        HttpClient.HttpClient.With<HttpClientError.HttpClientError | CircuitBreaker.CircuitBreakerError>
       >()
     })
   })

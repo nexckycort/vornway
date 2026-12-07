@@ -509,6 +509,35 @@ describe("Layer", () => {
         assert.isFalse(resource.live)
       }).pipe(Effect.scoped))
 
+    it.effect("memoizes composed layers by identity", () =>
+      Effect.gen(function*() {
+        const Probe = Context.Service<string>("Probe")
+        const Dep = Context.Service<number>("Dep")
+        // fromBuild is not memoized itself, so this counts how many times the
+        // composed parent was walked
+        let builds = 0
+        const probe = Layer.fromBuild(() =>
+          Effect.sync(() => {
+            builds++
+            return Context.make(Probe, "x")
+          })
+        )
+        const dep = Layer.succeed(Dep)(1)
+
+        const provided = probe.pipe(Layer.provide(dep))
+        yield* Effect.scoped(Layer.build(Layer.mergeAll(provided, provided)))
+        assert.strictEqual(builds, 1)
+
+        builds = 0
+        const merged = Layer.mergeAll(probe, dep)
+        yield* Effect.scoped(Layer.build(Layer.mergeAll(merged, merged)))
+        assert.strictEqual(builds, 1)
+
+        builds = 0
+        yield* Effect.scoped(Layer.build(Layer.mergeAll(provided, Layer.fresh(provided))))
+        assert.strictEqual(builds, 2)
+      }))
+
     class Shared extends Context.Service<Shared, { readonly n: number }>()("Shared") {}
 
     const releaseCounted = (released: Ref.Ref<number>) =>
@@ -703,6 +732,28 @@ describe("Layer", () => {
         yield* Scope.close(scope1, Exit.void)
 
         assert.deepStrictEqual(arr, [acquire1, acquire2, acquire2, release2, release2, release1])
+      }))
+
+    it.effect("forked memo maps build fresh layers again but reuse other parent layers", () =>
+      Effect.gen(function*() {
+        const arr: Array<string> = []
+        const freshLayer = makeLayer1(arr)
+        const sharedLayer = makeLayer2(arr)
+        const parent = yield* Layer.makeMemoMap
+        const child = yield* Layer.forkMemoMap(parent, { fresh: [freshLayer] })
+
+        const scope1 = yield* Scope.make()
+        const scope2 = yield* Scope.make()
+
+        yield* Layer.buildWithMemoMap(freshLayer, parent, scope1)
+        yield* Layer.buildWithMemoMap(sharedLayer, parent, scope1)
+        yield* Layer.buildWithMemoMap(freshLayer, child, scope2)
+        yield* Layer.buildWithMemoMap(sharedLayer, child, scope2)
+
+        yield* Scope.close(scope2, Exit.void)
+        yield* Scope.close(scope1, Exit.void)
+
+        assert.deepStrictEqual(arr, [acquire1, acquire2, acquire1, release1, release2, release1])
       }))
   })
 

@@ -12,7 +12,8 @@ import {
   QuickSplitSettlementAmountInvalid,
   QuickSplitSettlementParticipantsInvalid,
 } from '@vornway/contracts/modules/quick-splits/contract';
-import { Context, Crypto, DateTime, Effect, Layer } from 'effect';
+import { Context, DateTime, Effect, Layer } from 'effect';
+import { SecureRandom } from 'effect/crypto';
 import { Database, DatabaseError } from '#/infrastructure/database/database';
 import { toPage } from '#/infrastructure/database/pagination';
 import { normalizeAmount, sameCurrency, splitShares } from './shares';
@@ -30,7 +31,7 @@ const DEFAULT_LIMIT = 12;
 const make = Effect.gen(function* () {
   const database = yield* Database;
   const store = yield* QuickSplitStore;
-  const crypto = yield* Crypto.Crypto;
+  const random = yield* SecureRandom.SecureRandom;
 
   const internalFailure = (message: string) =>
     database.internal(new DatabaseError({ cause: new Error(message) }));
@@ -64,15 +65,7 @@ const make = Effect.gen(function* () {
     const owner = yield* store.findUserName(userId);
     if (!owner) return yield* internalFailure('Quick split owner not found');
 
-    const id =
-      input.id ??
-      (yield* crypto
-        .randomUUIDv4()
-        .pipe(
-          Effect.catchTag('PlatformError', (cause) =>
-            database.internal(new DatabaseError({ cause })),
-          ),
-        ));
+    const id = input.id ?? (yield* random.uuidV4());
     const quickSplit = yield* store.create({
       id,
       ownerId: userId,

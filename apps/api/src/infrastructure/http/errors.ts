@@ -4,7 +4,8 @@ import {
   InvalidRequest,
   RequestValidation,
 } from '@vornway/contracts/errors';
-import { Cause, Context, Crypto, Effect, Layer, Option } from 'effect';
+import { Cause, Context, Effect, Layer, Option } from 'effect';
+import { SecureRandom } from 'effect/crypto';
 import { HttpApiMiddleware } from 'effect/http-api';
 
 const MAX_REASON_LENGTH = 1024;
@@ -18,15 +19,13 @@ export class ErrorCapture extends Context.Service<
   static readonly layerLog = Layer.effect(
     ErrorCapture,
     Effect.gen(function* () {
-      const crypto = yield* Crypto.Crypto;
+      const random = yield* SecureRandom.SecureRandom;
       return ErrorCapture.of({
         capture: Effect.fn('ErrorCapture.capture')(function* (cause) {
           const span = yield* Effect.option(Effect.currentSpan);
           const traceId = Option.isSome(span)
             ? span.value.traceId
-            : yield* crypto
-                .randomUUIDv4()
-                .pipe(Effect.orElseSucceed(() => 'unknown'));
+            : yield* random.uuidV4();
           yield* Effect.logError('Unexpected error', cause).pipe(
             Effect.annotateLogs({ traceId }),
           );

@@ -9,8 +9,9 @@ import {
   GoalParticipantNotFound,
   GoalParticipantRemovalForbidden,
 } from '@vornway/contracts/modules/goals/contract';
-import { Context, Crypto, DateTime, Effect, Layer } from 'effect';
-import { Database, DatabaseError } from '#/infrastructure/database/database';
+import { Context, DateTime, Effect, Layer } from 'effect';
+import { SecureRandom } from 'effect/crypto';
+import { Database } from '#/infrastructure/database/database';
 import { pageArgs, toPage } from '#/infrastructure/database/pagination';
 import {
   adminGoalWhere,
@@ -24,11 +25,8 @@ const DEFAULT_LIMIT = 12;
 
 const make = Effect.gen(function* () {
   const database = yield* Database;
-  const crypto = yield* Crypto.Crypto;
-  const randomUUID = crypto.randomUUIDv4().pipe(
-    Effect.mapError((cause) => new DatabaseError({ cause })),
-    Effect.catchTag('DatabaseError', database.internal),
-  );
+  const random = yield* SecureRandom.SecureRandom;
+  const randomUUID = random.uuidV4();
 
   const list = Effect.fn('Goals.list')(function* (
     userId: string,

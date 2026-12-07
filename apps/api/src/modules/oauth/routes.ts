@@ -1,4 +1,5 @@
-import { Clock, Crypto, Effect, Layer, Schema } from 'effect';
+import { Clock, Effect, Layer, Schema } from 'effect';
+import { Digest } from 'effect/crypto';
 import {
   HttpRouter,
   HttpServerRequest,
@@ -50,7 +51,7 @@ const OAuthRoutesBase = HttpRouter.use((router) =>
     const codes = yield* AuthorizationCodes;
     const login = yield* Login;
     const tokens = yield* McpTokens;
-    const crypto = yield* Crypto.Crypto;
+    const digest = yield* Digest.Digest;
 
     const pageFor = (
       client: {
@@ -179,7 +180,7 @@ const OAuthRoutesBase = HttpRouter.use((router) =>
         grant.clientId !== form.client_id ||
         grant.redirectUri !== form.redirect_uri ||
         !(yield* verifyPkce(
-          crypto,
+          digest,
           form.code_verifier,
           grant.codeChallenge,
           grant.codeChallengeMethod,

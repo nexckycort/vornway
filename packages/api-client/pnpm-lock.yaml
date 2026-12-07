@@ -13,8 +13,8 @@ catalogs:
       specifier: latest
       version: 1.4.4
     effect:
-      specifier: 4.0.5
-      version: 4.0.5
+      specifier: 4.2.1
+      version: 4.2.1
     typescript:
       specifier: ^7.0.2
       version: 7.0.2
@@ -28,7 +28,7 @@ importers:
         version: 5.105.0(react@19.3.1)
       '@vornway/contracts':
         specifier: workspace:*
-        version: file:../contracts(effect@4.0.5)
+        version: file:../contracts(effect@4.2.1)
     dependenciesMeta:
       '@vornway/contracts':
         injected: true
@@ -38,7 +38,7 @@ importers:
         version: 1.4.4
       effect:
         specifier: 'catalog:'
-        version: 4.0.5
+        version: 4.2.1
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -186,13 +186,13 @@ packages:
   '@vornway/contracts@file:../contracts':
     resolution: {directory: ../contracts, type: directory}
     peerDependencies:
-      effect: 4.0.5
+      effect: 4.2.1
 
   bun-types@1.4.4:
     resolution: {integrity: sha512-yjrJh5oGX7mMPKGd19YXyIjmEuj4G4zNC30bs7PM9Az7NQ3ndF3j6hbeRdvJTRQEhJ/FYQwW0a2moweEi2hMxQ==}
 
-  effect@4.0.5:
-    resolution: {integrity: sha512-BY4/28NlpOd99yzmV741xbVGmp+1U7tks4oB7F/Png64bTa5tm5eCA6W0RiXsnuLDDoJpjfVSo4Dnq4BZb/89Q==}
+  effect@4.2.1:
+    resolution: {integrity: sha512-8iAVVp7ERkoZ/UnvdLryTMv84qJZTdcBHDJgKuPWsfZNrIvcE+otuWtFeEXvobvCmJqoJ++V18Va7ZjNbF2+xw==}
 
   react@19.3.1:
     resolution: {integrity: sha512-QNhWdt7nrgVWWQG58QuGsAR3jv3Hbe4mb4vz7w2csnHavciZJgda1CPNaldF6eVxv90ud3jUXpKlHL69gO38yw==}
@@ -286,16 +286,16 @@ snapshots:
   '@typescript/typescript-win32-x64@7.0.2':
     optional: true
 
-  '@vornway/contracts@file:../contracts(effect@4.0.5)':
+  '@vornway/contracts@file:../contracts(effect@4.2.1)':
     dependencies:
-      effect: 4.0.5
+      effect: 4.2.1
 
   bun-types@1.4.4:
     dependencies:
       '@types/node': 26.6.6
       undici-types: 8.12.3
 
-  effect@4.0.5: {}
+  effect@4.2.1: {}
 
   react@19.3.1: {}
 

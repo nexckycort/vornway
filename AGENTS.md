@@ -52,7 +52,7 @@ This project vendors external repositories under `.repos/` with `git subtree`, a
 
 | Path            | Upstream                                                | Pinned to      |
 | --------------- | ------------------------------------------------------- | -------------- |
-| `.repos/effect` | [Effect-TS/effect](https://github.com/Effect-TS/effect) | `effect@4.0.5` |
+| `.repos/effect` | [Effect-TS/effect](https://github.com/Effect-TS/effect) | `effect@4.2.1` |
 
 - Use vendored repositories as read-only reference material when working with related libraries.
 - Prefer examples and patterns from the vendored source code over generated guesses, `node_modules` type declarations or web search results.

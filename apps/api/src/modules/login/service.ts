@@ -10,7 +10,8 @@ import {
   OtpRejected,
   type OtpSent,
 } from '@vornway/contracts/modules/login/contract';
-import { Context, Crypto, Data, Effect, Layer } from 'effect';
+import { Context, Data, Effect, Layer } from 'effect';
+import { SecureRandom } from 'effect/crypto';
 import { Auth } from '#/infrastructure/auth/auth';
 import type { BetterAuth } from '#/infrastructure/auth/better-auth.config';
 import { Database } from '#/infrastructure/database/database';
@@ -66,7 +67,7 @@ export class Login extends Context.Service<
       const database = yield* Database;
       const tokens = yield* McpTokens;
       const failInternal = yield* makeInternalFailure;
-      const crypto = yield* Crypto.Crypto;
+      const random = yield* SecureRandom.SecureRandom;
 
       const call = <A>(operation: () => Promise<A>) =>
         Effect.tryPromise({
@@ -119,9 +120,7 @@ export class Login extends Context.Service<
         if (input.name) {
           if (existing) return yield* new LoginUserAlreadyExists();
           const name = input.name;
-          const password = yield* crypto
-            .randomUUIDv4()
-            .pipe(Effect.catchTag('PlatformError', failInternal));
+          const password = yield* random.uuidV4();
           yield* call(() =>
             auth.api.signUpEmail({
               body: { email, name, password },

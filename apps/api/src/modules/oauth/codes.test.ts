@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { BunCrypto } from '@effect/platform-bun';
-import { Crypto, Effect, Layer } from 'effect';
+import { Effect, Layer } from 'effect';
+import { Digest } from 'effect/crypto';
 import { Base64Url } from 'effect/encoding';
 import {
   AuthorizationCodes,
@@ -56,8 +57,8 @@ describe('verifyPkce', () => {
     method: CodeChallengeMethod | undefined,
   ) =>
     Effect.runPromise(
-      Effect.flatMap(Crypto.Crypto, (crypto) =>
-        verifyPkce(crypto, codeVerifier, codeChallenge, method),
+      Effect.flatMap(Digest.Digest, (digest) =>
+        verifyPkce(digest, codeVerifier, codeChallenge, method),
       ).pipe(Effect.provide(BunCrypto.layer)),
     );
 

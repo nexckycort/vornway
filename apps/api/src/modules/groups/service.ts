@@ -22,7 +22,8 @@ import type {
   UpdateGroupPayload,
   UpdateGroupSettingsPayload,
 } from '@vornway/contracts/modules/groups/schemas';
-import { Context, Crypto, DateTime, Effect, Layer } from 'effect';
+import { Context, DateTime, Effect, Layer } from 'effect';
+import { SecureRandom } from 'effect/crypto';
 import { Database } from '#/infrastructure/database/database';
 import { makeInternalFailure } from '#/infrastructure/http/errors';
 import { getVersionedGroupImageUrl } from '#/infrastructure/storage/image-urls';
@@ -106,10 +107,8 @@ export class Groups extends Context.Service<
       const storage = yield* Storage;
       const failInternal = yield* makeInternalFailure;
       const list = yield* makeGroupLister;
-      const crypto = yield* Crypto.Crypto;
-      const randomUUID = crypto
-        .randomUUIDv4()
-        .pipe(Effect.catchTag('PlatformError', failInternal));
+      const random = yield* SecureRandom.SecureRandom;
+      const randomUUID = random.uuidV4();
 
       const generateInviteCode = Effect.fn('Groups.generateInviteCode')(
         function* () {

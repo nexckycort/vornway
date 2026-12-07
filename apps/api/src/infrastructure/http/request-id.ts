@@ -1,4 +1,5 @@
-import { Context, Crypto, Effect } from 'effect';
+import { Context, Effect } from 'effect';
+import { SecureRandom } from 'effect/crypto';
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from 'effect/http';
 
 export const RequestId = Context.Reference<string>('vornway/http/RequestId', {
@@ -7,7 +8,7 @@ export const RequestId = Context.Reference<string>('vornway/http/RequestId', {
 
 export const RequestIdMiddleware = HttpRouter.middleware(
   Effect.gen(function* () {
-    const crypto = yield* Crypto.Crypto;
+    const random = yield* SecureRandom.SecureRandom;
     return (effect) =>
       Effect.gen(function* () {
         const request = yield* HttpServerRequest.HttpServerRequest;
@@ -16,9 +17,7 @@ export const RequestIdMiddleware = HttpRouter.middleware(
           incomingRequestId &&
           /^[A-Za-z0-9._:-]{1,128}$/.test(incomingRequestId)
             ? incomingRequestId
-            : yield* crypto
-                .randomUUIDv4()
-                .pipe(Effect.orElseSucceed(() => 'unknown'));
+            : yield* random.uuidV4();
 
         yield* Effect.annotateCurrentSpan('request.id', requestId);
         return yield* Effect.provideService(

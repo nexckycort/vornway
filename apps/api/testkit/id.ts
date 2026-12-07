@@ -1,7 +1,8 @@
 import { BunCrypto } from '@effect/platform-bun';
-import { Crypto, Effect } from 'effect';
+import { Effect } from 'effect';
+import { SecureRandom } from 'effect/crypto';
 
 export const randomId = Effect.gen(function* () {
-  const crypto = yield* Crypto.Crypto;
-  return yield* crypto.randomUUIDv4();
-}).pipe(Effect.orDie, Effect.provide(BunCrypto.layer));
+  const random = yield* SecureRandom.SecureRandom;
+  return yield* random.uuidV4();
+}).pipe(Effect.provide(BunCrypto.layer));

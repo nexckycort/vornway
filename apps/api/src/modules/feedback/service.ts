@@ -7,7 +7,8 @@ import {
   type FeedbackPage,
 } from '@vornway/contracts/modules/feedback/contract';
 import type { Cursor } from '@vornway/contracts/schema';
-import { Context, Crypto, Effect, Exit, Layer } from 'effect';
+import { Context, Effect, Exit, Layer } from 'effect';
+import { SecureRandom } from 'effect/crypto';
 import { Database } from '#/infrastructure/database/database';
 import { pageArgs, toPage } from '#/infrastructure/database/pagination';
 import { Storage } from '#/infrastructure/storage/storage';
@@ -47,7 +48,7 @@ export class Feedback extends Context.Service<
     Effect.gen(function* () {
       const database = yield* Database;
       const storage = yield* Storage;
-      const crypto = yield* Crypto.Crypto;
+      const random = yield* SecureRandom.SecureRandom;
 
       const list = Effect.fn('Feedback.list')(function* (
         userId: string,
@@ -75,9 +76,7 @@ export class Feedback extends Context.Service<
         userId: string,
         input: typeof CreateFeedbackPayload.Type,
       ) {
-        const feedbackId = yield* crypto
-          .randomUUIDv4()
-          .pipe(Effect.mapError(() => new FeedbackCreateFailed()));
+        const feedbackId = yield* random.uuidV4();
         const metadata = normalizeFeedbackMetadata(input.metadata);
         const created = yield* Effect.scoped(
           Effect.gen(function* () {
